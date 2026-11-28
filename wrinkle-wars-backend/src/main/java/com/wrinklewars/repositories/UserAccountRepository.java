@@ -1,0 +1,20 @@
+package com.wrinklewars.repositories;
+
+import com.wrinklewars.entities.UserAccount;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
+
+public interface UserAccountRepository extends JpaRepository<UserAccount, Integer> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from UserAccount u where u.id = :id")
+    Optional<UserAccount> findForUpdate(@org.springframework.data.repository.query.Param("id") Integer id);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from UserAccount u where lower(u.email) = lower(:email)")
+    Optional<UserAccount> findByEmailForUpdate(@org.springframework.data.repository.query.Param("email") String email);
+    boolean existsByEmailIgnoreCase(String email);
+    boolean existsByUsernameIgnoreCase(String username);
+    Optional<UserAccount> findByEmailIgnoreCase(String email);
+    java.util.Optional<com.wrinklewars.entities.UserAccount> findByUsernameIgnoreCase(String username);
+
+}
+
