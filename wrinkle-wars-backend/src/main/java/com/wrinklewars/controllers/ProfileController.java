@@ -1,0 +1,37 @@
+package com.wrinklewars.controllers;
+import com.wrinklewars.security.*;
+
+import com.wrinklewars.dto.*;
+import com.wrinklewars.entities.*;
+import com.wrinklewars.repositories.*;
+import com.wrinklewars.services.*;
+import jakarta.servlet.http.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api")
+public class ProfileController {
+    private final SessionIdentityService sessionIdentity;
+    private final AccountService account;
+    private final AuthService auth;
+    private final EconomyService economy;
+    private final CardInstanceRepository instances;
+    private final CardCatalogRepository catalog;
+    private final PackPurchaseRepository purchases;
+    private final TradeRepository trades;
+    public ProfileController(SessionIdentityService sessionIdentity,AccountService account,
+        AuthService auth,EconomyService economy,
+        CardInstanceRepository instances,CardCatalogRepository catalog,
+        PackPurchaseRepository purchases,TradeRepository trades) {
+        this.sessionIdentity=sessionIdentity;this.account=account;this.auth=auth;this.economy=economy;
+        this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.trades=trades;
+    }
+    @GetMapping("/profile") public AuthResponse profile(HttpServletRequest req) {return AuthResponse.from(sessionIdentity.require(req));}
+    @PatchMapping("/profile") public AuthResponse edit(@RequestBody Map<String,String> values,HttpServletRequest req) {
+        return AuthResponse.from(account.profile(sessionIdentity.require(req),values.get("name"),values.get("surname"),values.get("displayName"),values.get("email")));
+    }
+}
