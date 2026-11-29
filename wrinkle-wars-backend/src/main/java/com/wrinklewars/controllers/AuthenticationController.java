@@ -17,6 +17,12 @@ public class AuthenticationController {
     public AuthenticationController(AuthService auth,SessionIdentityService sessionIdentity) {this.auth=auth;this.sessionIdentity=sessionIdentity;}
     @GetMapping("/policy-version")
     public java.util.Map<String,String> policyVersion(){return java.util.Map.of("version",AuthService.PRIVACY_POLICY_VERSION);}
+    @GetMapping("/csrf")
+    public java.util.Map<String,String> csrf(jakarta.servlet.http.HttpServletRequest request) {
+        org.springframework.security.web.csrf.CsrfToken token =
+            (org.springframework.security.web.csrf.CsrfToken)request.getAttribute("_csrf");
+        return java.util.Map.of("token",token.getToken());
+    }
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegistrationRequest payload,HttpServletRequest req) {
         UserAccount user=auth.register(payload.email(),payload.displayName(),payload.name(),payload.surname(),payload.password(),
