@@ -1,0 +1,31 @@
+package com.wrinklewars.controllers;
+import com.wrinklewars.security.*;
+import com.wrinklewars.dto.*;
+import com.wrinklewars.entities.*;
+import com.wrinklewars.services.*;
+import com.wrinklewars.repositories.*;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+
+@RestController
+@RequestMapping("/api")
+public class ShopController {
+    private final ShopService shopService;
+    private final SessionIdentityService sessionIdentity;
+    private final CardInstanceRepository instances;
+    public ShopController(ShopService shopService,SessionIdentityService sessionIdentity,CardInstanceRepository instances) {
+        this.shopService=shopService;this.sessionIdentity=sessionIdentity;this.instances=instances;
+    }
+    @GetMapping("/packs") public List<PackData> packs() {return shopService.packs();}
+    @PostMapping("/packs/{id}/buy") public PurchaseResult buy(@PathVariable Integer id,HttpServletRequest request) {
+        String code=shopService.packs().stream().filter(p -> id.equals(safeId(p.code()))).findFirst().orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Pacchetto non trovato")).code();
+        return shopService.purchase(sessionIdentity.require(request).getId(),code);
+    }
+    @PostMapping("/shop/purchase") public PurchaseResult buyLegacy(@RequestBody Map<String,String> request,HttpServletRequest http) {
+        return shopService.purchase(sessionIdentity.require(http).getId(),request.get("pack"));
+    }
+    @GetMapping("/shop/packs") public List<PackData> packsLegacy() {return packs();}
+    private Integer safeId(String code) {return switch(code) {case "MEMORIES"->1;case "MEDALS"->2;case "RELICS"->3;default->-1;};}
+}
