@@ -1,0 +1,75 @@
+package com.wrinklewars.services;
+
+import com.wrinklewars.entities.*;
+import com.wrinklewars.repositories.*;
+import java.time.*;
+import java.util.Locale;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class AuthService {
+    public static final String PRIVACY_POLICY_VERSION="2026-11-24-v4";
+    private final PrivacyAcceptanceRepository privacyAcceptances;
+    private final UserAccountRepository users;
+    private final RoleRepository roles;
+    private final CardPackRepository packs;
+    private final PackPurchaseRepository purchases;
+    private final ElderCardRepository elders;
+    private final CardInstanceRepository instances;
+    private final DeckRepository decks;
+    private final DeckCompositionRepository compositions;
+    private final GameModeConfigurationRepository gameModes;
+    private final PasswordEncoder encoder;
+    private final EconomyService economyService;
+    public AuthService(UserAccountRepository users,RoleRepository roles,
+        CardPackRepository packs,PackPurchaseRepository purchases,
+        ElderCardRepository elders,CardInstanceRepository instances,
+        DeckRepository decks,DeckCompositionRepository compositions,
+        GameModeConfigurationRepository gameModes,
+        PasswordEncoder encoder,EconomyService economyService, PrivacyAcceptanceRepository privacyAcceptances) {
+        this.users=users;this.roles=roles;this.packs=packs;
+        this.purchases=purchases;this.elders=elders;this.instances=instances;
+        this.decks=decks;this.compositions=compositions;this.gameModes=gameModes;
+        this.encoder=encoder;this.economyService=economyService;this.privacyAcceptances=privacyAcceptances;
+    }
+    @Transactional
+    public UserAccount register(String email,String username,String name,String surname,String password,
+        boolean privacyRead,boolean dataProcessingAccepted,String policyVersion) {
+        if(!privacyRead||!dataProcessingAccepted||!PRIVACY_POLICY_VERSION.equals(policyVersion))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Leggi e accetta le informative aggiornate prima della registrazione");
+        String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
+        String nick=username==null?"":username.trim();
+        if(!mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")||nick.length()<2||nick.length()>50||
+            password==null||password.length()<8||password.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Dati registrazione non validi");
+        if(users.existsByEmailIgnoreCase(mail)||users.existsByUsernameIgnoreCase(nick))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Email o nickname già utilizzati");
+        int roleId=roles.findByNameIgnoreCase("USER").orElseThrow().getId();
+        UserAccount user=new UserAccount(nick,mail,encoder.encode(password),roleId);
+        user.setName(name); user.setSurname(surname);
+        user.setDailyStreak(1);user.setLastLoginAt(Instant.now());
+        user = users.saveAndFlush(user);
+        privacyAcceptances.save(new PrivacyAcceptance(user.getId(),PRIVACY_POLICY_VERSION));
+        initializeStarter(user);
+        return user;
+    }
+    private void initializeStarter(UserAccount user) {
+        int memoriesPackId=packs.findByName("MEMORIES").orElseThrow().getId();
+        for(int i=0;i<3;i++) purchases.save(new PackPurchase(user.getId(),memoriesPackId,0));
+        List<ElderCard> starter=elders.findAll().stream()
+            .sorted(java.util.Comparator.comparingInt(ElderCard::getWeight)
+                .thenComparing(ElderCard::getCardId)).limit(15).toList();
+        if(starter.size()!=15) throw new IllegalStateException("Il catalogo non contiene 15 anziani");
+        Integer base=gameModes.findByNameIgnoreCase("BASE").orElseThrow().getId();
+        Deck deck=decks.saveAndFlush(new Deck(user.getId(),"Starter del Tramonto",base));
+        for(ElderCard card:starter) {
+            instances.save(new CardInstance(user.getId(),card.getCardId()));
+            compositions.save(new DeckComposition(deck.getId(),card.getCardId(),(short)1));
+        }
+        user.setGameInitialized(true);users.save(user);
+    }
+}

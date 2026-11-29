@@ -1,0 +1,29 @@
+package com.wrinklewars.controllers;
+import com.wrinklewars.security.*;
+import com.wrinklewars.dto.*;
+import com.wrinklewars.entities.UserAccount;
+import com.wrinklewars.services.*;
+import jakarta.servlet.http.*;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthenticationController {
+    private final AuthService auth;
+    private final SessionIdentityService sessionIdentity;
+    public AuthenticationController(AuthService auth,SessionIdentityService sessionIdentity) {this.auth=auth;this.sessionIdentity=sessionIdentity;}
+    @GetMapping("/policy-version")
+    public java.util.Map<String,String> policyVersion(){return java.util.Map.of("version",AuthService.PRIVACY_POLICY_VERSION);}
+    @PostMapping("/register")
+    public AuthResponse register(@Valid @RequestBody RegistrationRequest payload,HttpServletRequest req) {
+        UserAccount user=auth.register(payload.email(),payload.displayName(),payload.name(),payload.surname(),payload.password(),
+            payload.privacyRead(),payload.dataProcessingAccepted(),payload.policyVersion());
+        login(req,user);return AuthResponse.from(user);
+    }
+    private void login(HttpServletRequest req,UserAccount user) {
+        SessionIdentityService.bind(req,user);
+    }
+}
