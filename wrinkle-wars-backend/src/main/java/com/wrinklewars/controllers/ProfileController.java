@@ -45,4 +45,7 @@ public class ProfileController {
         UserAccount u=sessionIdentity.require(req);
         return Map.of("credits",u.getCreditBalance(),"rewardedMatchesToday",game.usedSlotsToday(u.getId()),"maxRewardedMatches",3);
     }
+    @GetMapping("/streak") public Map<String,Object> streak(HttpServletRequest req) {
+        UserAccount u=sessionIdentity.require(req);return Map.of("streak",u.getDailyStreak());
+    }
 }
