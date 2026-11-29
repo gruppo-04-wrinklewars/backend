@@ -34,4 +34,10 @@ public class ProfileController {
     @PatchMapping("/profile") public AuthResponse edit(@RequestBody Map<String,String> values,HttpServletRequest req) {
         return AuthResponse.from(account.profile(sessionIdentity.require(req),values.get("name"),values.get("surname"),values.get("displayName"),values.get("email")));
     }
+    @PutMapping("/profile/password") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void password(@RequestBody Map<String,String> body,HttpServletRequest req) {
+        UserAccount user=sessionIdentity.require(req);
+        auth.changePassword(user,body.get("currentPassword"),body.get("newPassword"));
+        SessionIdentityService.bind(req,user);
+    }
 }

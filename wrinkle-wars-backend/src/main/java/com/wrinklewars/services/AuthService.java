@@ -139,5 +139,11 @@ public class AuthService {
         updateStreak(user);
         return users.saveAndFlush(user);
     }
+    @Transactional
+    public void changePassword(UserAccount user,String oldPassword,String newPassword) {
+        if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");
+        if(newPassword==null||newPassword.length()<8||newPassword.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
+        user.setPasswordHash(encoder.encode(newPassword));users.save(user);
+    }
     private static ResponseStatusException bad() {return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Email o password non valide");}
 }
