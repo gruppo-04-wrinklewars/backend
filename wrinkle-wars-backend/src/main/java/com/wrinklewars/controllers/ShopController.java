@@ -33,5 +33,11 @@ public class ShopController {
     @PostMapping("/inventory/packs/{id}/open") public List<CardData> open(@PathVariable Long id,HttpServletRequest request) {
         return shopService.open(sessionIdentity.require(request).getId(),id);
     }
+    @GetMapping({"/collection","/shop/collection"}) public List<CollectionCardData> collection(HttpServletRequest request) {
+        Integer userId=sessionIdentity.require(request).getId();
+        return instances.findByUserId(userId).stream().collect(
+            java.util.stream.Collectors.groupingBy(CardInstance::getCardId,java.util.stream.Collectors.counting()))
+            .entrySet().stream().map(x -> new CollectionCardData(x.getKey(),x.getValue())).toList();
+    }
     private Integer safeId(String code) {return switch(code) {case "MEMORIES"->1;case "MEDALS"->2;case "RELICS"->3;default->-1;};}
 }
