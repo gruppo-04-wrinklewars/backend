@@ -34,6 +34,13 @@ public class AuthenticationController {
         UserAccount user=auth.authenticate(payload.email(),payload.password());
         login(req,user);return AuthResponse.from(user);
     }
+    @PostMapping("/staff/activate")
+    public AuthResponse activateStaff(@RequestBody java.util.Map<String,String> data,HttpServletRequest req) {
+        UserAccount updated=auth.activateStaff(sessionIdentity.require(req),data.get("name"),data.get("surname"),
+            data.get("email"),data.get("currentPassword"),data.get("newPassword"));
+        SessionIdentityService.bind(req,updated);
+        return AuthResponse.from(updated);
+    }
     @GetMapping("/me")
     public AuthResponse me(HttpServletRequest request) {return AuthResponse.from(sessionIdentity.require(request));}
     @PostMapping("/logout")

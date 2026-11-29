@@ -73,6 +73,23 @@ public class AuthService {
         user.setGameInitialized(true);users.save(user);
     }
     @Transactional
+    public void initializeStaffResources() {
+        for(UserAccount candidate:users.findAll()) {
+            if(candidate.isDeleted()||!roles.findById(candidate.getRoleId())
+                .map(r -> java.util.Set.of("OWNER","ADMIN","DEVELOPER").contains(r.getName().toUpperCase(Locale.ROOT))).orElse(false))continue;
+            UserAccount user=users.findForUpdate(candidate.getId()).orElseThrow();
+            if(user.isDeleted())continue;
+            if(user.getBootstrapIdentity()==null&&user.getUsername().matches("staff_(owner|admin|developer)")) {
+                user.setBootstrapIdentity(user.getUsername());users.save(user);
+            }
+            if(user.isGameInitialized())continue;
+            // Existing staff who already played must not receive a second starter.
+            if(decks.countByUserId(user.getId())==0 && instances.findByUserId(user.getId()).isEmpty()
+                && purchases.findByUserIdOrderByPurchasedAtDesc(user.getId()).isEmpty())initializeStarter(user);
+            else {user.setGameInitialized(true);users.save(user);}
+        }
+    }
+    @Transactional
     public UserAccount authenticate(String email,String password) {
         String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
         UserAccount user=users.findByEmailForUpdate(mail).orElseThrow(() -> bad());
@@ -92,6 +109,35 @@ public class AuthService {
             if(next>1) economyService.recordTransaction(user,3,"DAILY_LOGIN",null,null,null);
             else users.save(user);
         }
+    }
+    /** First staff setup requires verifying the temporary password. */
+    @Transactional
+    public UserAccount activateStaff(UserAccount user,String name,String surname,String email,
+                                    String oldPassword,String newPassword) {
+        boolean staff=roles.findById(user.getRoleId())
+            .map(r -> java.util.Set.of("OWNER","ADMIN","DEVELOPER").contains(r.getName().toUpperCase(Locale.ROOT)))
+            .orElse(false);
+        if(!staff || !user.isStaffSetupRequired())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Configurazione iniziale non necessaria");
+        if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password iniziale non corretta");
+        String n=name==null?"":name.strip(), c=surname==null?"":surname.strip();
+        String mail=email==null?"":email.strip().toLowerCase(Locale.ROOT);
+        if(n.length()<2||n.length()>80||c.length()<2||c.length()>80||
+           !mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || mail.endsWith(".local"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Inserisci nome, cognome ed email reali validi");
+        if(users.findByEmailIgnoreCase(mail).filter(other -> !other.getId().equals(user.getId())).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Email gia utilizzata");
+        if(newPassword==null||newPassword.length()<12||newPassword.length()>72||
+           !newPassword.matches("(?s).*[A-Z].*")||!newPassword.matches("(?s).*[a-z].*")||
+           !newPassword.matches("(?s).*[0-9].*")||encoder.matches(newPassword,user.getPasswordHash()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Usa una password nuova di almeno 12 caratteri con maiuscole, minuscole e numeri");
+        user.setName(n);user.setSurname(c);user.setEmail(mail);
+        user.setPasswordHash(encoder.encode(newPassword));
+        user.setStaffSetupRequired(false);
+        user.setUpdatedAt(Instant.now());
+        updateStreak(user);
+        return users.saveAndFlush(user);
     }
     private static ResponseStatusException bad() {return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Email o password non valide");}
 }
