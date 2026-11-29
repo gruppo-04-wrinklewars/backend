@@ -41,11 +41,27 @@ public class ProfileController {
         auth.changePassword(user,body.get("currentPassword"),body.get("newPassword"));
         SessionIdentityService.bind(req,user);
     }
+    @GetMapping("/profile/stats") public Map<String,Object> stats(HttpServletRequest req) {
+        int id=sessionIdentity.require(req).getId();
+        var matches=game.matches(id);
+        return Map.of("matches",matches.size(),"wins",matches.stream().filter(x -> "VITTORIA".equals(x.get("outcome"))).count(),
+            "uniqueCards",instances.findByUserId(id).stream().map(CardInstance::getCardId).distinct().count(),"catalogSize",catalog.count());
+    }
     @GetMapping("/credits") public Map<String,Object> credits(HttpServletRequest req) {
         UserAccount u=sessionIdentity.require(req);
         return Map.of("credits",u.getCreditBalance(),"rewardedMatchesToday",game.usedSlotsToday(u.getId()),"maxRewardedMatches",3);
     }
     @GetMapping("/streak") public Map<String,Object> streak(HttpServletRequest req) {
         UserAccount u=sessionIdentity.require(req);return Map.of("streak",u.getDailyStreak());
+    }
+    @GetMapping("/dashboard") public Map<String,Object> dashboard(HttpServletRequest req) {
+        UserAccount u=sessionIdentity.require(req);int id=u.getId();
+        Map<String,Object> out=new LinkedHashMap<>();
+        out.put("user",AuthResponse.from(u));out.put("streak",u.getDailyStreak());
+        out.put("unopenedPacks",purchases.findByUserIdOrderByPurchasedAtDesc(id).stream().filter(x -> "UNOPENED".equals(x.getStatus())).count());
+        out.put("matches",game.matches(id).stream().limit(5).toList());
+        out.put("trades",trades.findAll().stream().filter(x -> Objects.equals(id,x.getSenderId())||Objects.equals(id,x.getRecipientId())).limit(5).toList());
+        out.put("credits",u.getCreditBalance());out.put("rewardedMatchesToday",game.usedSlotsToday(id));
+        return out;
     }
 }
