@@ -1,0 +1,37 @@
+package com.wrinklewars.services;
+
+import com.wrinklewars.entities.*;
+import com.wrinklewars.repositories.*;
+import java.time.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Commit ledger entry and account balance in one optimistic-locking transaction. */
+@Service
+public class EconomyService {
+    private final UserAccountRepository users;
+    private final TransactionTypeRepository cardTypes;
+    private final CreditTransactionRepository ledger;
+    public static final ZoneId ROMA = ZoneId.of("Europe/Rome");
+    public EconomyService(UserAccountRepository users, TransactionTypeRepository cardTypes, CreditTransactionRepository ledger) {
+        this.users=users;this.cardTypes=cardTypes;this.ledger=ledger;
+    }
+    @Transactional
+    public int recordTransaction(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent) {
+        if(value==0) return user.getCreditBalance();
+        long result = (long) user.getCreditBalance()+value;
+        if(result<0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Crediti insufficienti");
+        if(result>Integer.MAX_VALUE) throw new ResponseStatusException(HttpStatus.CONFLICT,"Limite crediti superato");
+        TransactionType t=cardTypes.findAll().stream().filter(x->x.getName().equals(type)).findFirst()
+            .orElseThrow(() -> new IllegalStateException("Causale non inizializzata: " + type));
+        user.setCreditBalance((int)result);
+        users.saveAndFlush(user);
+        CreditTransaction trans=new CreditTransaction();
+        trans.setUserId(user.getId()); trans.setTransactionTypeId(t.getId());trans.setAmount(value);
+        trans.setChallengeId(challenge);trans.setPurchaseId(purchase);trans.setOpponentId(opponent);
+        trans.setCreatedAt(Instant.now()); ledger.save(trans);
+        return (int)result;
+    }
+}

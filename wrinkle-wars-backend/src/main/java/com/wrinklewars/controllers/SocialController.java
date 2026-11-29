@@ -1,0 +1,83 @@
+package com.wrinklewars.controllers;
+import com.wrinklewars.security.*;
+import com.wrinklewars.dto.*;
+import com.wrinklewars.entities.*;
+import com.wrinklewars.repositories.*;
+import com.wrinklewars.services.*;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api")
+public class SocialController {
+    private final SocialService social;
+    private final SessionIdentityService current;
+    private final UserAccountRepository users;
+    private final ChallengeRepository challenges;
+    private final TradeRepository trades;
+    public SocialController(SocialService social,SessionIdentityService current,
+        UserAccountRepository users,ChallengeRepository challenges,TradeRepository trades) {
+        this.social=social;this.current=current;this.users=users;this.challenges=challenges;this.trades=trades;
+    }
+    @GetMapping("/users") public List<UserSummary> users(@RequestParam(defaultValue="") String nickname,HttpServletRequest request) {
+        int id=current.require(request).getId();String term=nickname.trim().toLowerCase(Locale.ROOT);
+        return users.findAll().stream().filter(UserAccount::isActive).filter(u->!u.isStaffSetupRequired()&&!u.isDeleted()).filter(u->u.getId()!=id)
+            .filter(u -> !term.isBlank()&&u.getUsername().toLowerCase(Locale.ROOT).contains(term))
+            .limit(20).map(u -> new UserSummary(u.getId(),u.getUsername())).toList();
+    }
+    @GetMapping("/challenges") public List<ChallengeResponse> challenges(HttpServletRequest request) {return social.challenges(current.require(request).getId());}
+    @GetMapping("/challenges/{id}") public ChallengeResponse challenge(@PathVariable Long id,HttpServletRequest request) {
+        Integer currentId=current.require(request).getId();Challenge s=challenges.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Sfida non trovata"));
+        if(!currentId.equals(s.getChallengerId())&&!currentId.equals(s.getOpponentId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return social.challengeResponse(s);
+    }
+    @GetMapping("/challenges/{id}/progress") public Map<String,Object> progress(@PathVariable Long id,HttpServletRequest request) {
+        return social.battleProgress(current.require(request).getId(),id);
+    }
+    @PostMapping("/challenges") public ChallengeResponse send(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
+        if(payload.get("mode")!=null&&!"BASE".equalsIgnoreCase(payload.get("mode").toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
+        return social.sendChallenge(current.require(request).getId(),integer(payload.get("recipientId")),longVal(payload.get("deckId")));
+    }
+    @PostMapping({"/challenges/{id}/reject","/challenges/{id}/decline"})
+    public ChallengeResponse reject(@PathVariable Long id,HttpServletRequest request) {return social.rejectChallenge(current.require(request).getId(),id,false);}
+    @PostMapping("/challenges/{id}/cancel") public ChallengeResponse cancel(@PathVariable Long id,HttpServletRequest request) {
+        return social.rejectChallenge(current.require(request).getId(),id,true);
+    }
+    @PostMapping("/challenges/{id}/accept") public ChallengeResponse accept(@PathVariable Long id,@RequestBody Map<String,Object> payload,HttpServletRequest request) {
+        return social.acceptChallenge(current.require(request).getId(),id,longVal(payload.get("deckId")));
+    }
+    @GetMapping("/users/{id}/tradable-cards") public List<Map<String,Object>> tradable(@PathVariable Integer id,HttpServletRequest request) {
+        if(!id.equals(current.require(request).getId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo le tue carte sono visibili");
+        return social.tradable(id);
+    }
+    @GetMapping("/trades") public List<TradeResponse> trades(HttpServletRequest request) {return social.trades(current.require(request).getId());}
+    @GetMapping("/trades/{id}") public TradeResponse trade(@PathVariable Long id,HttpServletRequest request) {
+        Integer uid=current.require(request).getId();Trade s=trades.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
+        if(!uid.equals(s.getRecipientId())&&!uid.equals(s.getSenderId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return social.response(s);
+    }
+    @PostMapping("/trades") public TradeResponse sendTrade(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
+        return social.sendTrade(current.require(request).getId(),integer(payload.get("recipientId")),
+            longVal(payload.get("offeredCardId")));
+    }
+    @PostMapping({"/trades/{id}/reject","/trades/{id}/decline"})
+    public TradeResponse decline(@PathVariable Long id,HttpServletRequest request) {
+        return social.rejectTrade(current.require(request).getId(),id,false);
+    }
+    @PostMapping("/trades/{id}/cancel") public TradeResponse cancelTrade(@PathVariable Long id,HttpServletRequest request) {
+        return social.rejectTrade(current.require(request).getId(),id,true);
+    }
+    @PostMapping("/trades/{id}/counter")
+    public TradeResponse counterTrade(@PathVariable Long id,@RequestBody Map<String,Object> payload,HttpServletRequest request) {
+        return social.counterTrade(current.require(request).getId(),id,longVal(payload.get("offeredCardId")));
+    }
+    @PostMapping("/trades/{id}/accept")
+    public TradeResponse acceptTrade(@PathVariable Long id,HttpServletRequest request) {
+        return social.acceptTrade(current.require(request).getId(),id);
+    }
+    private static Integer integer(Object x){try{return Integer.valueOf(x.toString());}catch(Exception ex){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"ID non valido");}}
+    private static Long longVal(Object x){try{return Long.valueOf(x.toString());}catch(Exception ex){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"ID non valido");}}
+}

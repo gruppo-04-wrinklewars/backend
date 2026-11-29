@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Keep local staff bootstrap secrets out of Git
+STAFF-CREDENTIALS.txt

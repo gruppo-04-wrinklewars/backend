@@ -1,0 +1,149 @@
+package com.wrinklewars.services;
+
+import com.wrinklewars.entities.*;
+import com.wrinklewars.repositories.*;
+import java.time.*;
+import java.util.Locale;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class AuthService {
+    public static final String PRIVACY_POLICY_VERSION="2026-11-24-v4";
+    private final PrivacyAcceptanceRepository privacyAcceptances;
+    private final UserAccountRepository users;
+    private final RoleRepository roles;
+    private final CardPackRepository packs;
+    private final PackPurchaseRepository purchases;
+    private final ElderCardRepository elders;
+    private final CardInstanceRepository instances;
+    private final DeckRepository decks;
+    private final DeckCompositionRepository compositions;
+    private final GameModeConfigurationRepository gameModes;
+    private final PasswordEncoder encoder;
+    private final EconomyService economyService;
+    public AuthService(UserAccountRepository users,RoleRepository roles,
+        CardPackRepository packs,PackPurchaseRepository purchases,
+        ElderCardRepository elders,CardInstanceRepository instances,
+        DeckRepository decks,DeckCompositionRepository compositions,
+        GameModeConfigurationRepository gameModes,
+        PasswordEncoder encoder,EconomyService economyService, PrivacyAcceptanceRepository privacyAcceptances) {
+        this.users=users;this.roles=roles;this.packs=packs;
+        this.purchases=purchases;this.elders=elders;this.instances=instances;
+        this.decks=decks;this.compositions=compositions;this.gameModes=gameModes;
+        this.encoder=encoder;this.economyService=economyService;this.privacyAcceptances=privacyAcceptances;
+    }
+    @Transactional
+    public UserAccount register(String email,String username,String name,String surname,String password,
+        boolean privacyRead,boolean dataProcessingAccepted,String policyVersion) {
+        if(!privacyRead||!dataProcessingAccepted||!PRIVACY_POLICY_VERSION.equals(policyVersion))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Leggi e accetta le informative aggiornate prima della registrazione");
+        String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
+        String nick=username==null?"":username.trim();
+        if(!mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")||nick.length()<2||nick.length()>50||
+            password==null||password.length()<8||password.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Dati registrazione non validi");
+        if(users.existsByEmailIgnoreCase(mail)||users.existsByUsernameIgnoreCase(nick))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Email o nickname già utilizzati");
+        int roleId=roles.findByNameIgnoreCase("USER").orElseThrow().getId();
+        UserAccount user=new UserAccount(nick,mail,encoder.encode(password),roleId);
+        user.setName(name); user.setSurname(surname);
+        user.setDailyStreak(1);user.setLastLoginAt(Instant.now());
+        user = users.saveAndFlush(user);
+        privacyAcceptances.save(new PrivacyAcceptance(user.getId(),PRIVACY_POLICY_VERSION));
+        initializeStarter(user);
+        return user;
+    }
+    private void initializeStarter(UserAccount user) {
+        int memoriesPackId=packs.findByName("MEMORIES").orElseThrow().getId();
+        for(int i=0;i<3;i++) purchases.save(new PackPurchase(user.getId(),memoriesPackId,0));
+        List<ElderCard> starter=elders.findAll().stream()
+            .sorted(java.util.Comparator.comparingInt(ElderCard::getWeight)
+                .thenComparing(ElderCard::getCardId)).limit(15).toList();
+        if(starter.size()!=15) throw new IllegalStateException("Il catalogo non contiene 15 anziani");
+        Integer base=gameModes.findByNameIgnoreCase("BASE").orElseThrow().getId();
+        Deck deck=decks.saveAndFlush(new Deck(user.getId(),"Starter del Tramonto",base));
+        for(ElderCard card:starter) {
+            instances.save(new CardInstance(user.getId(),card.getCardId()));
+            compositions.save(new DeckComposition(deck.getId(),card.getCardId(),(short)1));
+        }
+        user.setGameInitialized(true);users.save(user);
+    }
+    @Transactional
+    public void initializeStaffResources() {
+        for(UserAccount candidate:users.findAll()) {
+            if(candidate.isDeleted()||!roles.findById(candidate.getRoleId())
+                .map(r -> java.util.Set.of("OWNER","ADMIN","DEVELOPER").contains(r.getName().toUpperCase(Locale.ROOT))).orElse(false))continue;
+            UserAccount user=users.findForUpdate(candidate.getId()).orElseThrow();
+            if(user.isDeleted())continue;
+            if(user.getBootstrapIdentity()==null&&user.getUsername().matches("staff_(owner|admin|developer)")) {
+                user.setBootstrapIdentity(user.getUsername());users.save(user);
+            }
+            if(user.isGameInitialized())continue;
+            // Existing staff who already played must not receive a second starter.
+            if(decks.countByUserId(user.getId())==0 && instances.findByUserId(user.getId()).isEmpty()
+                && purchases.findByUserIdOrderByPurchasedAtDesc(user.getId()).isEmpty())initializeStarter(user);
+            else {user.setGameInitialized(true);users.save(user);}
+        }
+    }
+    @Transactional
+    public UserAccount authenticate(String email,String password) {
+        String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
+        UserAccount user=users.findByEmailForUpdate(mail).orElseThrow(() -> bad());
+        if(!user.isActive() || !encoder.matches(password==null?"":password,user.getPasswordHash())) throw bad();
+
+        if(user.isStaffSetupRequired()) return user;
+        updateStreak(user);
+        return user;
+    }
+    private void updateStreak(UserAccount user) {
+        LocalDate today=LocalDate.now(EconomyService.ROMA);
+        LocalDate previous=user.getLastLoginAt()==null?null:user.getLastLoginAt().atZone(EconomyService.ROMA).toLocalDate();
+        if(previous==null||!previous.equals(today)) {
+            int next=previous!=null&&previous.plusDays(1).equals(today) ? user.getDailyStreak()+1 : 1;
+            user.setDailyStreak(next);
+            user.setLastLoginAt(Instant.now());
+            if(next>1) economyService.recordTransaction(user,3,"DAILY_LOGIN",null,null,null);
+            else users.save(user);
+        }
+    }
+    /** First staff setup requires verifying the temporary password. */
+    @Transactional
+    public UserAccount activateStaff(UserAccount user,String name,String surname,String email,
+                                    String oldPassword,String newPassword) {
+        boolean staff=roles.findById(user.getRoleId())
+            .map(r -> java.util.Set.of("OWNER","ADMIN","DEVELOPER").contains(r.getName().toUpperCase(Locale.ROOT)))
+            .orElse(false);
+        if(!staff || !user.isStaffSetupRequired())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Configurazione iniziale non necessaria");
+        if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password iniziale non corretta");
+        String n=name==null?"":name.strip(), c=surname==null?"":surname.strip();
+        String mail=email==null?"":email.strip().toLowerCase(Locale.ROOT);
+        if(n.length()<2||n.length()>80||c.length()<2||c.length()>80||
+           !mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || mail.endsWith(".local"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Inserisci nome, cognome ed email reali validi");
+        if(users.findByEmailIgnoreCase(mail).filter(other -> !other.getId().equals(user.getId())).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Email gia utilizzata");
+        if(newPassword==null||newPassword.length()<12||newPassword.length()>72||
+           !newPassword.matches("(?s).*[A-Z].*")||!newPassword.matches("(?s).*[a-z].*")||
+           !newPassword.matches("(?s).*[0-9].*")||encoder.matches(newPassword,user.getPasswordHash()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Usa una password nuova di almeno 12 caratteri con maiuscole, minuscole e numeri");
+        user.setName(n);user.setSurname(c);user.setEmail(mail);
+        user.setPasswordHash(encoder.encode(newPassword));
+        user.setStaffSetupRequired(false);
+        user.setUpdatedAt(Instant.now());
+        updateStreak(user);
+        return users.saveAndFlush(user);
+    }
+    @Transactional
+    public void changePassword(UserAccount user,String oldPassword,String newPassword) {
+        if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");
+        if(newPassword==null||newPassword.length()<8||newPassword.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
+        user.setPasswordHash(encoder.encode(newPassword));users.save(user);
+    }
+    private static ResponseStatusException bad() {return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Email o password non valide");}
+}
