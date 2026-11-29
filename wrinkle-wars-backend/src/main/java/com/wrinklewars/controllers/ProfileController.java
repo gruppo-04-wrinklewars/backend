@@ -19,16 +19,17 @@ public class ProfileController {
     private final AccountService account;
     private final AuthService auth;
     private final EconomyService economy;
+    private final GameService game;
     private final CardInstanceRepository instances;
     private final CardCatalogRepository catalog;
     private final PackPurchaseRepository purchases;
     private final TradeRepository trades;
     public ProfileController(SessionIdentityService sessionIdentity,AccountService account,
-        AuthService auth,EconomyService economy,
+        AuthService auth,EconomyService economy,GameService game,
         CardInstanceRepository instances,CardCatalogRepository catalog,
         PackPurchaseRepository purchases,TradeRepository trades) {
         this.sessionIdentity=sessionIdentity;this.account=account;this.auth=auth;this.economy=economy;
-        this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.trades=trades;
+        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.trades=trades;
     }
     @GetMapping("/profile") public AuthResponse profile(HttpServletRequest req) {return AuthResponse.from(sessionIdentity.require(req));}
     @PatchMapping("/profile") public AuthResponse edit(@RequestBody Map<String,String> values,HttpServletRequest req) {
@@ -39,5 +40,9 @@ public class ProfileController {
         UserAccount user=sessionIdentity.require(req);
         auth.changePassword(user,body.get("currentPassword"),body.get("newPassword"));
         SessionIdentityService.bind(req,user);
+    }
+    @GetMapping("/credits") public Map<String,Object> credits(HttpServletRequest req) {
+        UserAccount u=sessionIdentity.require(req);
+        return Map.of("credits",u.getCreditBalance(),"rewardedMatchesToday",game.usedSlotsToday(u.getId()),"maxRewardedMatches",3);
     }
 }
