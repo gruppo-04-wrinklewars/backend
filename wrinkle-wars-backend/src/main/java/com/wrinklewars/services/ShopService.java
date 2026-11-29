@@ -66,4 +66,44 @@ public class ShopService {
         economyService.recordTransaction(user,-pack.getPriceCredits(),"PACK_PURCHASE",null,acquired.getId(),null);
         return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus());
     }
+    public List<PurchaseResult> inventory(Integer userId) {
+        return purchases.findByUserIdOrderByPurchasedAtDesc(userId).stream()
+            .filter(x -> "UNOPENED".equals(x.getStatus()))
+            .map(x -> new PurchaseResult(x.getId(),packs.findById(x.getPackId()).orElseThrow().getName(),
+                x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus())).toList();
+    }
+    @Transactional
+    public List<CardData> open(Integer userId,Long packId) {
+        if(!users.findForUpdate(userId).orElseThrow().isActive())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato");
+        PackPurchase purchase=purchases.findByIdAndUserId(packId,userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Bustina non trovata"));
+        em.lock(purchase,LockModeType.PESSIMISTIC_WRITE);
+        if(!"UNOPENED".equals(purchase.getStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Questa bustina è già stata aperta");
+        CardPack pack=packs.findById(purchase.getPackId()).orElseThrow();
+        if(!List.of("MEMORIES","MEDALS","RELICS").contains(pack.getName()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Consumabili non ottenibili nella versione Base");
+        PackData contents=packs().stream().filter(p -> p.code().equals(pack.getName()))
+            .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,"Pacchetto non attivo"));
+        if(contents.rarities().size()!=5)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Configurazione bustina non valida: servono 5 carte");
+        List<ElderCard> selected=new ArrayList<>();
+        for(String rarityName:contents.rarities()) {
+            Integer rarityId=rarity.findByNameIgnoreCase(rarityName).orElseThrow().getId();
+            List<ElderCard> available=new ArrayList<>(elders.findAll().stream()
+                .filter(x -> x.getRarityId().equals(rarityId)).toList());
+            available.removeIf(card -> selected.stream().anyMatch(x -> x.getCardId().equals(card.getCardId())));
+            if(available.isEmpty()) throw new IllegalStateException("Catalogo insufficiente");
+            ElderCard card=available.get(random.nextInt(available.size()));
+            selected.add(card);
+        }
+        List<CardData> won=new ArrayList<>();
+        for(ElderCard card:selected) {
+            CardInstance inst=instances.save(new CardInstance(userId,card.getCardId()));
+            purchasedCards.save(new PurchasedCard(purchase.getId(),inst.getId()));
+            won.add(catalog.get(card.getCardId()));
+        }
+        purchase.setOpenedAt(Instant.now());purchase.setStatus("OPENED");purchases.save(purchase);
+        return won;
+    }
 }

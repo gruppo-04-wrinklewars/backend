@@ -27,5 +27,11 @@ public class ShopController {
         return shopService.purchase(sessionIdentity.require(http).getId(),request.get("pack"));
     }
     @GetMapping("/shop/packs") public List<PackData> packsLegacy() {return packs();}
+    @GetMapping("/inventory/packs") public List<PurchaseResult> inventory(HttpServletRequest request) {
+        return shopService.inventory(sessionIdentity.require(request).getId());
+    }
+    @PostMapping("/inventory/packs/{id}/open") public List<CardData> open(@PathVariable Long id,HttpServletRequest request) {
+        return shopService.open(sessionIdentity.require(request).getId(),id);
+    }
     private Integer safeId(String code) {return switch(code) {case "MEMORIES"->1;case "MEDALS"->2;case "RELICS"->3;default->-1;};}
 }
