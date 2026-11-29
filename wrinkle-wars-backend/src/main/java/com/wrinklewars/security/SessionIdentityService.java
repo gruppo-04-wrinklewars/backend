@@ -26,4 +26,24 @@ public class SessionIdentityService {
         session.setAttribute(KEY,user.getId()); session.setAttribute(STAMP,stamp(user));
     }
     public SessionIdentityService(UserAccountRepository repository) { this.repository = repository; }
+    public UserAccount require(HttpServletRequest request) {
+        Object value = request.getSession(false) == null ? null : request.getSession(false).getAttribute(KEY);
+        if (!(value instanceof Integer id)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Accesso richiesto");
+        UserAccount user = repository.findById(id).orElseThrow(() -> {
+            request.getSession(false).invalidate();
+            return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Account non disponibile");
+        });
+        if (!user.isActive() || user.isDeleted()) { request.getSession(false).invalidate(); throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato"); }
+        if (!stamp(user).equals(request.getSession(false).getAttribute(STAMP))) {
+            request.getSession(false).invalidate();
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Sessione scaduta: accedi nuovamente");
+        }
+        if (user.isStaffSetupRequired()) {
+            String uri=request.getRequestURI();
+            if (!uri.equals("/api/auth/me") && !uri.equals("/api/auth/staff/activate"))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "STAFF_SETUP_REQUIRED: completa nome, cognome, email e cambio password dal modulo di primo accesso");
+        }
+        return user;
+    }
 }

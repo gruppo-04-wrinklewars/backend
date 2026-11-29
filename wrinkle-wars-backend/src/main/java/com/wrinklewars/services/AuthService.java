@@ -72,4 +72,26 @@ public class AuthService {
         }
         user.setGameInitialized(true);users.save(user);
     }
+    @Transactional
+    public UserAccount authenticate(String email,String password) {
+        String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
+        UserAccount user=users.findByEmailForUpdate(mail).orElseThrow(() -> bad());
+        if(!user.isActive() || !encoder.matches(password==null?"":password,user.getPasswordHash())) throw bad();
+
+        if(user.isStaffSetupRequired()) return user;
+        updateStreak(user);
+        return user;
+    }
+    private void updateStreak(UserAccount user) {
+        LocalDate today=LocalDate.now(EconomyService.ROMA);
+        LocalDate previous=user.getLastLoginAt()==null?null:user.getLastLoginAt().atZone(EconomyService.ROMA).toLocalDate();
+        if(previous==null||!previous.equals(today)) {
+            int next=previous!=null&&previous.plusDays(1).equals(today) ? user.getDailyStreak()+1 : 1;
+            user.setDailyStreak(next);
+            user.setLastLoginAt(Instant.now());
+            if(next>1) economyService.recordTransaction(user,3,"DAILY_LOGIN",null,null,null);
+            else users.save(user);
+        }
+    }
+    private static ResponseStatusException bad() {return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Email o password non valide");}
 }

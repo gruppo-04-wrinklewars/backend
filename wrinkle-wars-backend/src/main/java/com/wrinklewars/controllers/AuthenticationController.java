@@ -23,6 +23,16 @@ public class AuthenticationController {
             payload.privacyRead(),payload.dataProcessingAccepted(),payload.policyVersion());
         login(req,user);return AuthResponse.from(user);
     }
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest payload,HttpServletRequest req) {
+        UserAccount user=auth.authenticate(payload.email(),payload.password());
+        login(req,user);return AuthResponse.from(user);
+    }
+    @GetMapping("/me")
+    public AuthResponse me(HttpServletRequest request) {return AuthResponse.from(sessionIdentity.require(request));}
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(HttpServletRequest request) {HttpSession session=request.getSession(false); if(session!=null)session.invalidate();}
     private void login(HttpServletRequest req,UserAccount user) {
         SessionIdentityService.bind(req,user);
     }
