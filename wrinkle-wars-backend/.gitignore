@@ -34,3 +34,6 @@ build/
 
 # Keep local staff bootstrap secrets out of Git
 STAFF-CREDENTIALS.txt
+
+# Local-only test containing original demo credentials
+StaffBootstrapCredentialsTest.java

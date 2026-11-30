@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/dist
+target
+frontend
+
+# Never send local staff secrets or credential assertions to the build context
+**/STAFF-CREDENTIALS.txt
+**/StaffBootstrapCredentialsTest.java

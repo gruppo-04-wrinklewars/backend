@@ -41,6 +41,13 @@ public class ProfileController {
         auth.changePassword(user,body.get("currentPassword"),body.get("newPassword"));
         SessionIdentityService.bind(req,user);
     }
+    @PostMapping("/profile/deactivate") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deactivate(HttpServletRequest req) {account.deactivate(sessionIdentity.require(req));req.getSession().invalidate();}
+    @DeleteMapping("/profile") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestBody Map<String,String> body,HttpServletRequest req) {
+        if(!"ELIMINA".equals(body.get("confirmation")))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scrivi ELIMINA per confermare");
+        account.delete(sessionIdentity.require(req));req.getSession().invalidate();
+    }
     @GetMapping("/profile/stats") public Map<String,Object> stats(HttpServletRequest req) {
         int id=sessionIdentity.require(req).getId();
         var matches=game.matches(id);
