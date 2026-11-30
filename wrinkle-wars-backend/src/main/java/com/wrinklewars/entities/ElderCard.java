@@ -8,6 +8,10 @@ import java.time.Instant;
 @Entity
 @Table(name = "elder_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_elders_card", columnNames = {"card_id"})}, indexes = {@Index(name = "idx_elders_faction", columnList = "faction_id"), @Index(name = "idx_elders_rarity", columnList = "rarity_id")})
 public class ElderCard {
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController @RequestMapping("/api/backoffice")
 public class BackofficeController {
  private final BackofficeAuthorizationService access;
+ private final BackofficeManagementService management;
  private final BackofficeArchiveService archive;
  private final SupportMessageRepository tickets;
  private final TicketReplyRepository replies;
@@ -22,7 +23,8 @@ public class BackofficeController {
  private final BackofficeQueryService queries;
  public BackofficeController(BackofficeAuthorizationService access,BackofficeArchiveService archive,
    SupportMessageRepository tickets,TicketReplyRepository replies,BackofficeAuditLogRepository audit,
-    AuditTrailService auditTrail,BackofficeQueryService queries){
+    AuditTrailService auditTrail,BackofficeQueryService queries,BackofficeManagementService management){
+  this.management=management;
   this.access=access;this.archive=archive;this.tickets=tickets;this.replies=replies;this.audit=audit;this.auditTrail=auditTrail;this.queries=queries;
  }
  @GetMapping("/me") public Map<String,Object> me(HttpServletRequest req){UserAccount u=access.require(req);
@@ -38,6 +40,12 @@ public class BackofficeController {
  @DeleteMapping("/data/{table}/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
  public void remove(@PathVariable String table,@PathVariable String id,HttpServletRequest req){
   archive.delete(table,id,access.require(req).getId());}
+ @PutMapping("/users/{id}/role") public Map<String,Object> role(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.role(access.require(req).getId(),id,data);}
+ @PutMapping("/users/{id}/credits") public Map<String,Object> credits(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.credits(access.require(req).getId(),id,data);}
+ @PutMapping("/users/{id}/active") public Map<String,Object> active(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.accountState(access.require(req).getId(),id,data);}
+ @DeleteMapping("/users/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void erase(@PathVariable int id,HttpServletRequest req){management.deleteAccount(access.require(req).getId(),id);}
+ @PostMapping("/catalog/{kind}") public Map<String,Object> addCard(@PathVariable String kind,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.createCard(access.require(req).getId(),kind,data);}
+ @PutMapping("/catalog/{kind}/{id}") public Map<String,Object> editCard(@PathVariable String kind,@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.cardEdit(access.require(req).getId(),kind,id,data);}
  private Map<String,Object> ticketSnapshot(SupportMessage ticket) {
    Map<String,Object> record=new LinkedHashMap<>();
    record.put("id",ticket.getId());

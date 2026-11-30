@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AuthService {
     public static final String PRIVACY_POLICY_VERSION="2026-11-24-v4";
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
     private final PrivacyAcceptanceRepository privacyAcceptances;
     private final UserAccountRepository users;
     private final RoleRepository roles;
@@ -58,9 +59,10 @@ public class AuthService {
         return user;
     }
     private void initializeStarter(UserAccount user) {
+        if(em!=null)em.lock(gameModes.findByNameIgnoreCase("BASE").orElseThrow(),jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         int memoriesPackId=packs.findByName("MEMORIES").orElseThrow().getId();
         for(int i=0;i<3;i++) purchases.save(new PackPurchase(user.getId(),memoriesPackId,0));
-        List<ElderCard> starter=elders.findAll().stream()
+        List<ElderCard> starter=elders.findAll().stream().filter(ElderCard::isActive)
             .sorted(java.util.Comparator.comparingInt(ElderCard::getWeight)
                 .thenComparing(ElderCard::getCardId)).limit(15).toList();
         if(starter.size()!=15) throw new IllegalStateException("Il catalogo non contiene 15 anziani");

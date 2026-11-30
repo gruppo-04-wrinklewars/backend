@@ -26,9 +26,9 @@ class BackofficeRolePermissionTest {
    when(em.find(UserAccount.class,20)).thenReturn(user(20,2));
    when(em.find(UserAccount.class,30)).thenReturn(user(30,3));
  }
- @Test void ownerCanManageEveryAccount(){
+ @Test void ownerCanManageLowerRolesButNotOwner(){
    setup();
-   assertDoesNotThrow(()->archive.requireUserPermission(10,user(40,1),null));
+   assertThrows(ResponseStatusException.class,()->archive.requireUserPermission(10,user(40,1),null));
    assertDoesNotThrow(()->archive.requireUserPermission(10,user(41,2),null));
  }
  @Test void adminCannotChangeOwnerOrPromoteToOwner(){

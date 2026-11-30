@@ -38,6 +38,7 @@ public class ShopService {
         this.purchasedCards=purchasedCards;this.instances=instances;
         this.catalog=catalog;this.economyService=economyService;this.em=em;this.elderContents=elderContents;
     }
+    private void catalogReadLock(){GameModeConfiguration mode=em.createQuery("select m from GameModeConfiguration m where m.name = 'BASE'",GameModeConfiguration.class).getSingleResult();em.lock(mode,LockModeType.PESSIMISTIC_READ);}
     public List<PackData> packs() {
         List<PackData> result = new ArrayList<>();
         for(String code : List.of("MEMORIES", "MEDALS", "RELICS")) {
@@ -75,6 +76,7 @@ public class ShopService {
     @Transactional
     public List<CardData> open(Integer userId,Long packId) {
         if(!users.findForUpdate(userId).orElseThrow().isActive())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato");
+        catalogReadLock();
         PackPurchase purchase=purchases.findByIdAndUserId(packId,userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Bustina non trovata"));
         em.lock(purchase,LockModeType.PESSIMISTIC_WRITE);
@@ -91,9 +93,9 @@ public class ShopService {
         for(String rarityName:contents.rarities()) {
             Integer rarityId=rarity.findByNameIgnoreCase(rarityName).orElseThrow().getId();
             List<ElderCard> available=new ArrayList<>(elders.findAll().stream()
-                .filter(x -> x.getRarityId().equals(rarityId)).toList());
+                .filter(ElderCard::isActive).filter(x -> x.getRarityId().equals(rarityId)).toList());
             available.removeIf(card -> selected.stream().anyMatch(x -> x.getCardId().equals(card.getCardId())));
-            if(available.isEmpty()) throw new IllegalStateException("Catalogo insufficiente");
+            if(available.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Catalogo attivo insufficiente");
             ElderCard card=available.get(random.nextInt(available.size()));
             selected.add(card);
         }

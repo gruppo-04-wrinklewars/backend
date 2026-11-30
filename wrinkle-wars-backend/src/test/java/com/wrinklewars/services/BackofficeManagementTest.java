@@ -1,0 +1,16 @@
+package com.wrinklewars.services;
+import com.wrinklewars.entities.*;
+import jakarta.persistence.EntityManager;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+class BackofficeManagementTest {
+ @Test void ownerMayManageAdminDeveloperAndUserButNeverOwner(){for(int r=0;r<3;r++)assertTrue(BackofficeManagementService.mayManage(3,r,false,true));assertFalse(BackofficeManagementService.mayManage(3,3,false,true));assertFalse(BackofficeManagementService.mayManage(3,0,true,true));}
+ @Test void adminMayManageDeveloperAndUserButNotPeersOrOwner(){assertTrue(BackofficeManagementService.mayManage(2,1,false,true));assertTrue(BackofficeManagementService.mayManage(2,0,false,true));assertFalse(BackofficeManagementService.mayManage(2,2,false,true));assertFalse(BackofficeManagementService.mayManage(2,3,false,true));}
+ @Test void developerMayAdjustPlayerCreditsButCannotChangeRoleOrAccountState(){assertTrue(BackofficeManagementService.mayManage(1,0,false,false));assertFalse(BackofficeManagementService.mayManage(1,0,false,true));assertFalse(BackofficeManagementService.mayManage(1,1,false,false));assertFalse(BackofficeManagementService.mayManage(0,0,false,false));}
+ @Test void imagesRequireHttpOrHttpsAndHost(){assertEquals("https://example.org/carta.png",BackofficeManagementService.image(Map.of("imageUrl","https://example.org/carta.png")));for(String s:new String[]{"","/image.png","javascript:alert(1)","https:///x","https://user:pass@example.org/x","data:image/png;base64,abc"})assertThrows(ResponseStatusException.class,()->BackofficeManagementService.image(Map.of("imageUrl",s)));}
+ @Test void numbersRejectDecimalsAndOutOfRange(){assertEquals(5,BackofficeManagementService.integer(Map.of("atk","5"),"atk",2,7));for(Object x:new Object[]{0,8,"2.5","foo","99999999999"})assertThrows(ResponseStatusException.class,()->BackofficeManagementService.integer(Map.of("atk",x),"atk",2,7));}
+ @Test void genericWritesNeverReachPersistence(){EntityManager em=mock(EntityManager.class);BackofficeArchiveService archive=new BackofficeArchiveService(em,mock(AuditTrailService.class),mock(AccountService.class));assertThrows(ResponseStatusException.class,()->archive.create("cards",Map.of(),1));assertThrows(ResponseStatusException.class,()->archive.update("users","1",Map.of("roleId",3),1));assertThrows(ResponseStatusException.class,()->archive.delete("challenges","1",1));verifyNoInteractions(em);}
+}

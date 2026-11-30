@@ -20,6 +20,10 @@ public class EconomyService {
     }
     @Transactional
     public int recordTransaction(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent) {
+        return recordTransaction(user,value,type,challenge,purchase,opponent,null);
+    }
+    @Transactional
+    public int recordTransaction(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent,String description) {
         if(value==0) return user.getCreditBalance();
         long result = (long) user.getCreditBalance()+value;
         if(result<0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Crediti insufficienti");
@@ -31,7 +35,7 @@ public class EconomyService {
         CreditTransaction trans=new CreditTransaction();
         trans.setUserId(user.getId()); trans.setTransactionTypeId(t.getId());trans.setAmount(value);
         trans.setChallengeId(challenge);trans.setPurchaseId(purchase);trans.setOpponentId(opponent);
-        trans.setCreatedAt(Instant.now()); ledger.save(trans);
+        trans.setDescription(description);trans.setCreatedAt(Instant.now()); ledger.save(trans);
         return (int)result;
     }
 }
