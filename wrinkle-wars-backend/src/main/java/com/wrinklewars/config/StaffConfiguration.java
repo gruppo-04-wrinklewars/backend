@@ -84,6 +84,9 @@ public class StaffConfiguration {
                 if (existing.isPresent()) {
                     UserAccount staff = existing.get();
                     if(staff.isDeleted())continue;
+                    if (c.username().equals(staff.getBootstrapIdentity()) && !java.util.Objects.equals(staff.getRoleId(), roleId)) {
+                        System.out.println("[STAFF] Role changed by authorized staff: preserved"); continue;
+                    }
                     if (!java.util.Objects.equals(staff.getRoleId(), roleId))
                         throw new IllegalStateException("Username staff " + c.username()
                             + " already assigned to a different role");

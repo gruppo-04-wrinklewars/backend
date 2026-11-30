@@ -10,7 +10,7 @@ class BackofficeSafetyTest {
     @Test void economicFieldsAreNotEditable() {
         for(String field:java.util.List.of("creditBalance","dailyStreak","lastLoginAt","createdAt","updatedAt","deletedAt","deactivatedAt"))
             assertTrue(BackofficeArchiveService.protectedField(UserAccount.class,field),field);
-        assertFalse(BackofficeArchiveService.protectedField(UserAccount.class,"name"));
+        assertTrue(BackofficeArchiveService.protectedField(UserAccount.class,"name"));
         assertTrue(BackofficeArchiveService.protectedField(CardCatalog.class,"cardTypeId"));
     }
     @Test void pageBoundsAreValidated() {

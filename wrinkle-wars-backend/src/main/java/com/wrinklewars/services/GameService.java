@@ -70,7 +70,7 @@ public class GameService {
         Map<Integer,Integer> factions=new HashMap<>(),rarities=new HashMap<>();int weight=0;
         for(var row:count.entrySet()) {
             ElderCard c=elders.findByCardId(row.getKey()).orElse(null);
-            if(c==null) {errors.add("Carta non combattente o inesistente: "+row.getKey());continue;}
+            if(c==null||!c.isActive()) {errors.add("Carta non combattente o inesistente: "+row.getKey());continue;}
             int q=row.getValue().intValue();
             if(owned.getOrDefault(row.getKey(),0L)<q)errors.add("Copie libere insufficienti (carte in scambio escluse): "+row.getKey());
             RarityCatalog r=rarity.findById(c.getRarityId()).orElseThrow();
@@ -152,6 +152,7 @@ public class GameService {
     }
     @Transactional
     public List<ChallengeCardSnapshot> reserve(Challenge challenge,Integer ownerId,Long deckId) {
+        if(em!=null)em.lock(gameModes.findByNameIgnoreCase("BASE").orElseThrow(),jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         requireValid(ownerId,ids(deckId));
         List<ChallengeCardSnapshot> saved=new ArrayList<>();
         Set<Long> consumed=new HashSet<>();
@@ -191,6 +192,11 @@ public class GameService {
         Challenge challenge=challenges.findForUpdate(id).orElseThrow();
         if(!"PENDING".equals(challenge.getStatus())||activeBattles.existsById(id))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"La sfida non e piu in attesa");
+        if(em!=null)em.lock(gameModes.findByNameIgnoreCase("BASE").orElseThrow(),jakarta.persistence.LockModeType.PESSIMISTIC_READ);
+        for (ChallengeCardSnapshot item : snapshot.findByChallengeIdOrderBySequence(id)) {
+            if(!elders.findByCardId(item.getCardId()).map(ElderCard::isActive).orElse(false))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Una carta della sfida è stata ritirata. Annulla la richiesta e inviane una nuova.");
+        }
         Integer receiver=challenge.getOpponentId();
         Deck deck=ownedDeck(receiver,deckId);
         reserve(challenge,receiver,deck.getId());

@@ -56,7 +56,7 @@ public class GameDataConfiguration {
             for (String name : List.of("Rimedi della nonna", "Imprevisti", "Cimeli di famiglia")) if (categories.findAll().stream().noneMatch(v -> v.getName().equalsIgnoreCase(name))) {
                 ConsumableCategory ca = new ConsumableCategory(); ca.setName(name); categories.save(ca);
             }
-            for (String name: List.of("DAILY_LOGIN", "CHALLENGE_REWARD", "PACK_PURCHASE"))
+            for (String name: List.of("DAILY_LOGIN", "CHALLENGE_REWARD", "PACK_PURCHASE", "STAFF_ADJUSTMENT"))
                 if (transactionTypes.findAll().stream().noneMatch(t -> t.getName().equals(name))) {
                     TransactionType t = new TransactionType(); t.setName(name); transactionTypes.save(t);
                 }
