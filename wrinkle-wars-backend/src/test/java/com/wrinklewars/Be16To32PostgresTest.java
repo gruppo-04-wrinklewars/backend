@@ -6,6 +6,7 @@ import com.wrinklewars.repositories.*;
 import com.wrinklewars.services.*;
 import java.util.*;
 import java.time.ZonedDateTime;
+import java.time.Instant;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -24,6 +25,9 @@ class Be16To32PostgresTest {
     @Autowired AuthService auth;
     @Autowired GameService game;
     @Autowired SocialService social;
+    @Autowired MatchmakingService matchmaking;
+    @Autowired com.wrinklewars.security.SessionIdentityService identity;
+    @Autowired ChallengeRepository challenges;
     @Autowired ShopService shop;
     @Autowired UserAccountRepository users;
     @Autowired CardInstanceRepository instances;
@@ -120,6 +124,35 @@ class Be16To32PostgresTest {
         assertEquals(2, transfers.findAll().stream().filter(t -> request.id().equals(t.getTradeId())).count());
         status(HttpStatus.CONFLICT, () -> social.acceptTrade(a,request.id()));
     }
+    @Test void automaticChallengeRemainsPendingUntilRecipientAccepts() {
+        UserAccount sender=register(), recipient=register();
+        var request=new org.springframework.mock.web.MockHttpServletRequest();
+        request.setSession(new org.springframework.mock.web.MockHttpSession());
+        com.wrinklewars.security.SessionIdentityService.bind(request,recipient);
+        identity.recordPresence(request,recipient);
+        try {
+            long deckId=((Number)game.list(sender.getId()).getFirst().id()).longValue();
+            var invitation=matchmaking.send(sender.getId(),deckId);
+            assertEquals(recipient.getId(),invitation.challengedId());
+            assertEquals("PENDING",invitation.status());
+            assertEquals("PENDING",challenges.findById(invitation.id()).orElseThrow().getStatus());
+            assertFalse(game.isRunning(invitation.id()));
+            status(HttpStatus.CONFLICT,()->matchmaking.send(sender.getId(),deckId));
+            assertEquals("DECLINED",social.rejectChallenge(recipient.getId(),invitation.id(),false).status());
+        } finally { request.getSession(false).invalidate(); }
+    }
+
+    @Test void secondLoginSameDayUpdatesTimestampWithoutDuplicateReward() {
+        UserAccount user=register();
+        Instant before=java.time.LocalDate.now(EconomyService.ROMA).atStartOfDay(EconomyService.ROMA).toInstant();
+        user.setLastLoginAt(before); users.saveAndFlush(user);
+        int balance=user.getCreditBalance(), streak=user.getDailyStreak();
+        var logged=auth.authenticate(user.getEmail(),"LocalTest123!");
+        assertTrue(logged.getLastLoginAt().isAfter(before));
+        assertEquals(balance,logged.getCreditBalance());
+        assertEquals(streak,logged.getDailyStreak());
+    }
+
     private List<Boolean> race(Callable<Boolean> operation) throws Exception {
         CountDownLatch ready = new CountDownLatch(2), go = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {

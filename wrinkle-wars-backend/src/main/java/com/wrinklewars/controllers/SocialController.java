@@ -14,19 +14,27 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 public class SocialController {
     private final SocialService social;
+    private final MatchmakingService matchmaking;
     private final SessionIdentityService current;
     private final UserAccountRepository users;
     private final ChallengeRepository challenges;
     private final TradeRepository trades;
     public SocialController(SocialService social,SessionIdentityService current,
-        UserAccountRepository users,ChallengeRepository challenges,TradeRepository trades) {
-        this.social=social;this.current=current;this.users=users;this.challenges=challenges;this.trades=trades;
+        UserAccountRepository users,ChallengeRepository challenges,TradeRepository trades,MatchmakingService matchmaking) {
+        this.social=social;this.current=current;this.users=users;this.challenges=challenges;this.trades=trades;this.matchmaking=matchmaking;
     }
     @GetMapping("/users") public List<UserSummary> users(@RequestParam(defaultValue="") String nickname,HttpServletRequest request) {
         int id=current.require(request).getId();String term=nickname.trim().toLowerCase(Locale.ROOT);
         return users.findAll().stream().filter(UserAccount::isActive).filter(u->!u.isStaffSetupRequired()&&!u.isDeleted()).filter(u->u.getId()!=id)
             .filter(u -> !term.isBlank()&&u.getUsername().toLowerCase(Locale.ROOT).contains(term))
             .limit(20).map(u -> new UserSummary(u.getId(),u.getUsername())).toList();
+    }
+    @GetMapping("/users/{id}") public UserSummary userById(@PathVariable Integer id,HttpServletRequest request) {
+        Integer sender=current.require(request).getId();
+        if(sender.equals(id))throw new ResponseStatusException(HttpStatus.CONFLICT,"Non puoi scegliere te stesso");
+        UserAccount user=users.findById(id).filter(u -> u.isActive()&&!u.isDeleted()&&!u.isStaffSetupRequired())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));
+        return new UserSummary(user.getId(),user.getUsername());
     }
     @GetMapping("/challenges") public List<ChallengeResponse> challenges(HttpServletRequest request) {return social.challenges(current.require(request).getId());}
     @GetMapping("/challenges/{id}") public ChallengeResponse challenge(@PathVariable Long id,HttpServletRequest request) {
@@ -40,6 +48,10 @@ public class SocialController {
     @PostMapping("/challenges") public ChallengeResponse send(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
         if(payload.get("mode")!=null&&!"BASE".equalsIgnoreCase(payload.get("mode").toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
         return social.sendChallenge(current.require(request).getId(),integer(payload.get("recipientId")),longVal(payload.get("deckId")));
+    }
+    @PostMapping("/challenges/automatic") public ChallengeResponse automatic(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
+        if(payload.get("mode")!=null&&!"BASE".equalsIgnoreCase(payload.get("mode").toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
+        return matchmaking.send(current.require(request).getId(),longVal(payload.get("deckId")));
     }
     @PostMapping({"/challenges/{id}/reject","/challenges/{id}/decline"})
     public ChallengeResponse reject(@PathVariable Long id,HttpServletRequest request) {return social.rejectChallenge(current.require(request).getId(),id,false);}

@@ -100,15 +100,21 @@ public class AuthService {
         return user;
     }
     private void updateStreak(UserAccount user) {
-        LocalDate today=LocalDate.now(EconomyService.ROMA);
+        Instant now=Instant.now();
+        LocalDate today=now.atZone(EconomyService.ROMA).toLocalDate();
         LocalDate previous=user.getLastLoginAt()==null?null:user.getLastLoginAt().atZone(EconomyService.ROMA).toLocalDate();
+        // Keep the actual last successful access, even within the same day.
+        // Daily rewards remain tied to the previous Rome calendar day.
+        user.setLastLoginAt(now);
         if(previous==null||!previous.equals(today)) {
             int next=previous!=null&&previous.plusDays(1).equals(today) ? user.getDailyStreak()+1 : 1;
             user.setDailyStreak(next);
-            user.setLastLoginAt(Instant.now());
-            if(next>1) economyService.recordTransaction(user,3,"DAILY_LOGIN",null,null,null);
-            else users.save(user);
+            if(next>1) {
+                economyService.recordTransaction(user,3,"DAILY_LOGIN",null,null,null);
+                return;
+            }
         }
+        users.save(user);
     }
     /** First staff setup requires verifying the temporary password. */
     @Transactional
