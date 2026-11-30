@@ -7,6 +7,15 @@ import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,6 +25,54 @@ import org.springframework.web.server.ResponseStatusException;
 public class SessionIdentityService {
     public static final String KEY = "wrinklewars.user";
     private final UserAccountRepository repository;
+    private static final Duration ONLINE_WINDOW = Duration.ofMinutes(2);
+    private record Seen(Integer userId, HttpSession session, Instant at) {}
+    private final Map<String, Seen> presence = new ConcurrentHashMap<>();
+
+    /** Presence is a short-lived, authenticated activity signal, not a persisted login. */
+    public void recordPresence(HttpServletRequest request, UserAccount user) {
+        if (user.isStaffSetupRequired() || !user.isActive() || user.isDeleted()) return;
+        HttpSession session = request.getSession(false);
+        if (session == null) return;
+        try {
+            String id = session.getId();
+            if (id != null && user.getId().equals(session.getAttribute(KEY)) &&
+                    stamp(user).equals(session.getAttribute(STAMP))) {
+                presence.put(id, new Seen(user.getId(), session, Instant.now()));
+            }
+        } catch (IllegalStateException ignored) { /* Session was invalidated concurrently. */ }
+    }
+
+    private boolean recentSession(String id, Seen seen, Instant now) {
+        if (!now.isBefore(seen.at().plus(ONLINE_WINDOW))) return false;
+        try {
+            return id.equals(seen.session().getId()) &&
+                seen.userId().equals(seen.session().getAttribute(KEY));
+        } catch (IllegalStateException ex) { return false; }
+    }
+
+    /** Check current account stamps too: password/role changes revoke old presence. */
+    public Set<Integer> onlinePlayerIds(Collection<UserAccount> candidates) {
+        Map<Integer, UserAccount> accounts = new HashMap<>();
+        for (UserAccount user : candidates) accounts.put(user.getId(), user);
+        Set<Integer> online = new HashSet<>();
+        Instant now = Instant.now();
+        presence.forEach((id, seen) -> {
+            if (!recentSession(id, seen, now)) { presence.remove(id, seen); return; }
+            UserAccount user = accounts.get(seen.userId());
+            if (user == null || !user.isActive() || user.isDeleted() || user.isStaffSetupRequired()) return;
+            try {
+                if (stamp(user).equals(seen.session().getAttribute(STAMP))) online.add(user.getId());
+            } catch (IllegalStateException ex) { presence.remove(id, seen); }
+        });
+        return online;
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public void prunePresence() {
+        Instant now = Instant.now();
+        presence.forEach((id, seen) -> { if (!recentSession(id, seen, now)) presence.remove(id, seen); });
+    }
     public static final String STAMP = KEY + ".stamp";
     public static String stamp(UserAccount user) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((user.getPasswordHash()+":"+user.getRoleId()).getBytes(StandardCharsets.UTF_8))); }
@@ -44,6 +101,7 @@ public class SessionIdentityService {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "STAFF_SETUP_REQUIRED: completa nome, cognome, email e cambio password dal modulo di primo accesso");
         }
+        recordPresence(request, user);
         return user;
     }
 }

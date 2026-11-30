@@ -39,6 +39,7 @@ public class AuthenticationController {
         UserAccount updated=auth.activateStaff(sessionIdentity.require(req),data.get("name"),data.get("surname"),
             data.get("email"),data.get("currentPassword"),data.get("newPassword"));
         SessionIdentityService.bind(req,updated);
+        sessionIdentity.recordPresence(req,updated);
         return AuthResponse.from(updated);
     }
     @GetMapping("/me")
@@ -48,5 +49,6 @@ public class AuthenticationController {
     public void logout(HttpServletRequest request) {HttpSession session=request.getSession(false); if(session!=null)session.invalidate();}
     private void login(HttpServletRequest req,UserAccount user) {
         SessionIdentityService.bind(req,user);
+        sessionIdentity.recordPresence(req,user);
     }
 }
