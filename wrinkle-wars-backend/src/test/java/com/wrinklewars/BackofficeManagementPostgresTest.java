@@ -35,6 +35,8 @@ class BackofficeManagementPostgresTest {
     @Autowired StaticPageRepository publications;
     @Autowired com.wrinklewars.controllers.PublicContentController publicContent;
     @Autowired EntityManager em;
+    @Autowired BackofficeArchiveService archive;
+    @Autowired BackofficeAuditLogRepository audit;
 
     private UserAccount player(String role) {
         String key="v822_"+UUID.randomUUID().toString().replace("-", "");
@@ -72,6 +74,41 @@ class BackofficeManagementPostgresTest {
         var entries=ledger.findByUserIdOrderByCreatedAtDesc(target.getId());
         assertEquals(40,entries.stream().mapToInt(CreditTransaction::getAmount).sum());
         assertTrue(entries.stream().anyMatch(x->"Correzione collaudo".equals(x.getDescription())));
+    }
+    @SuppressWarnings("unchecked")
+    private Map<String,Object> ownRow(UserAccount user){
+        var result=archive.list("users",0,100,user.getId());
+        return ((List<Map<String,Object>>)result.get("items")).stream().filter(r->user.getId().equals(r.get("id"))).findFirst().orElseThrow();
+    }
+    @Test void allStaffCanAdjustOwnCreditsWithLedgerAuditAndPermissionFlag(){
+        for(String role:List.of("OWNER","ADMIN","DEVELOPER")){
+            UserAccount user=player(role);int id=user.getId();
+            assertEquals(Boolean.FALSE,ownRow(user).get("__canManage"));
+            assertEquals(Boolean.TRUE,ownRow(user).get("__canAdjustCredits"));
+            admin.credits(id,id,Map.of("amount",60,"reason","Accredito personale collaudo"));
+            admin.credits(id,id,Map.of("amount",-10,"reason","Storno personale collaudo"));
+            assertEquals(50,users.findById(id).orElseThrow().getCreditBalance());
+            assertEquals(50,ledger.findByUserIdOrderByCreatedAtDesc(id).stream().mapToInt(CreditTransaction::getAmount).sum());
+            assertEquals(2,audit.findAll().stream().filter(a->a.getOperatorId().equals(id)&&"users".equals(a.getTableName())&&String.valueOf(id).equals(a.getRecordId())&&"UPDATE".equals(a.getOperation())).count());
+        }
+    }
+    @Test void allStaffCanGiftOwnActiveBasePackWithoutSpendingCredits(){
+        int packId=em.createQuery("select p from CardPack p where p.name = :name",CardPack.class)
+            .setParameter("name","MEMORIES").getSingleResult().getId();
+        for(String role:List.of("OWNER","ADMIN","DEVELOPER")){
+            UserAccount user=player(role);int id=user.getId();
+            assertEquals(Boolean.FALSE,ownRow(user).get("__canManage"));
+            assertEquals(Boolean.TRUE,ownRow(user).get("__canGift"));
+            var before=shop.inventory(id);int balance=user.getCreditBalance();
+            var previousIds=before.stream().map(p->p.id()).toList();
+            admin.gift(id,id,Map.of("packId",packId,"reason","Autoregalo collaudo"));
+            var after=shop.inventory(id);
+            assertEquals(before.size()+1,after.size());
+            var gifted=after.stream().filter(p->!previousIds.contains(p.id())).findFirst().orElseThrow();
+            assertEquals("MEMORIES",gifted.pack());assertEquals("UNOPENED",gifted.status());
+            assertEquals(0,gifted.price());assertEquals(balance,users.findById(id).orElseThrow().getCreditBalance());
+            assertTrue(audit.findAll().stream().anyMatch(a->id==a.getOperatorId()&&"pack_purchases".equals(a.getTableName())&&String.valueOf(gifted.id()).equals(a.getRecordId())&&"CREATE".equals(a.getOperation())&&a.getDetails().contains("Autoregalo collaudo")));
+        }
     }
     @Test void cardCreateRetireAndReactivatePreserveCatalogIdentity() {
         UserAccount dev=player("DEVELOPER");
