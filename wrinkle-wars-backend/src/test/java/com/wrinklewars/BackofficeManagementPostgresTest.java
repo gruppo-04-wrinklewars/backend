@@ -32,6 +32,8 @@ class BackofficeManagementPostgresTest {
     @Autowired CatalogService catalog;
     @Autowired ShopService shop;
     @Autowired GameService game;
+    @Autowired StaticPageRepository publications;
+    @Autowired com.wrinklewars.controllers.PublicContentController publicContent;
     @Autowired EntityManager em;
 
     private UserAccount player(String role) {
@@ -82,6 +84,38 @@ class BackofficeManagementPostgresTest {
         admin.cardEdit(dev.getId(),"elder_cards",subtype,Map.of("active",false));
         assertFalse(catalog.get(cardId).active());assertTrue(cards.existsById(cardId));
         admin.cardEdit(dev.getId(),"elder_cards",subtype,Map.of("active",true));assertTrue(catalog.get(cardId).active());
+    }
+    @Test void retiredPackCannotBeBoughtButExistingGiftCanBeOpened() {
+        UserAccount dev=player("DEVELOPER"), recipient=player("USER");
+        var r=rarities.findByNameIgnoreCase("PORCELAIN").orElseThrow();String code=code();
+        int packId=id(admin.createPack(dev.getId(),Map.of("name",code,"priceCredits",20,"imageUrl","https://example.org/pack.png","mode","BASE","quantities",Map.of(String.valueOf(r.getId()),5))));
+        assertEquals("https://example.org/pack.png",shop.packs().stream().filter(p->code.equals(p.code())).findFirst().orElseThrow().imageUrl());
+        int before=users.findById(recipient.getId()).orElseThrow().getCreditBalance();
+        admin.gift(dev.getId(),recipient.getId(),Map.of("packId",packId,"reason","Premio"));
+        var acquired=shop.inventory(recipient.getId()).stream().filter(p->code.equals(p.pack())).findFirst().orElseThrow();
+        assertEquals(0,acquired.price());
+        assertEquals(before,users.findById(recipient.getId()).orElseThrow().getCreditBalance());
+        long purchase=acquired.id();
+        assertTrue(em.createQuery("select a from BackofficeAuditLog a where a.tableName = 'pack_purchases' and a.recordId = :id",BackofficeAuditLog.class).setParameter("id",String.valueOf(purchase)).getResultList().stream().anyMatch(a->a.getOperatorId().equals(dev.getId())&&a.getDetails().contains("Premio")));
+        admin.packEdit(dev.getId(),packId,Map.of("priceCredits",30));
+        assertEquals(30,shop.packs().stream().filter(p->code.equals(p.code())).findFirst().orElseThrow().price());
+        admin.packEdit(dev.getId(),packId,Map.of("active",false));
+        assertTrue(shop.packs().stream().noneMatch(p->code.equals(p.code())));
+        assertEquals(5,shop.open(recipient.getId(),purchase).size());
+        assertThrows(ResponseStatusException.class,()->shop.purchase(recipient.getId(),code));
+    }
+    @Test void faqSeedAndEditablePublication() {
+        UserAccount dev=player("DEVELOPER");
+        assertTrue(publications.findBySlug("faq-original-1").isPresent());
+        var row=admin.publication(dev.getId(),null,Map.of("kind","faq","title","Domanda test","content","Risposta test"));
+        int id=id(row);admin.publication(dev.getId(),id,Map.of("kind","faq","title","Domanda test","content","Risposta modificata"));
+        assertEquals("Risposta modificata",publications.findById(id).orElseThrow().getContent());
+        assertTrue(publicContent.publications().stream().anyMatch(p->Objects.equals(p.get("id"),id)&&"Risposta modificata".equals(p.get("content"))));
+        admin.withdrawPublication(dev.getId(),id);assertTrue(publications.findById(id).isEmpty());
+        assertTrue(publicContent.publications().stream().noneMatch(p->Objects.equals(p.get("id"),id)));
+        int announcement=id(admin.publication(dev.getId(),null,Map.of("kind","annuncio","title","Annuncio test","content","Novità test")));
+        assertTrue(publicContent.publications().stream().anyMatch(p->Objects.equals(p.get("id"),announcement)&&"annuncio".equals(p.get("kind"))));
+        admin.withdrawPublication(dev.getId(),announcement);
     }
     @Test void retiredElderIsNeverExtractedFromExistingPacks() {
         UserAccount dev=player("DEVELOPER"), recipient=player("USER");

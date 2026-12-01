@@ -39,39 +39,43 @@ public class ShopService {
         this.catalog=catalog;this.economyService=economyService;this.em=em;this.elderContents=elderContents;
     }
     private void catalogReadLock(){GameModeConfiguration mode=em.createQuery("select m from GameModeConfiguration m where m.name = 'BASE'",GameModeConfiguration.class).getSingleResult();em.lock(mode,LockModeType.PESSIMISTIC_READ);}
+    private boolean basePack(CardPack p) {
+        return "BASE".equalsIgnoreCase(em.find(GameModeConfiguration.class,p.getGameModeId()).getName());
+    }
+    private PackData packData(CardPack pack) {
+        List<String> rarities=new ArrayList<>();
+        elderContents.findAll().stream().filter(q->q.getPackId().equals(pack.getId()))
+            .sorted(Comparator.comparing(ElderPackContents::getRarityId)).forEach(q -> {
+                String name=rarity.findById(q.getRarityId()).orElseThrow().getName();
+                for(int i=0;i<q.getQuantity();i++)rarities.add(name);
+            });
+        if(!basePack(pack))em.createQuery("select q from ConsumablePackContents q where q.packId = :id",ConsumablePackContents.class).setParameter("id",pack.getId()).getResultList().forEach(q->{String name=em.find(ConsumableCategory.class,q.getConsumableCategoryId()).getName();for(int i=0;i<q.getQuantity();i++)rarities.add(name);});
+        return new PackData(pack.getName(),pack.getPriceCredits(),List.copyOf(rarities),pack.getId(),pack.getImageUrl(),pack.getDescription(),basePack(pack),pack.getDisplayName());
+    }
+    @Transactional(readOnly=true)
     public List<PackData> packs() {
-        List<PackData> result = new ArrayList<>();
-        for(String code : List.of("MEMORIES", "MEDALS", "RELICS")) {
-            CardPack pack=packs.findByName(code).orElse(null);
-            if(pack==null)continue;
-            List<String> rarities=new ArrayList<>();
-            elderContents.findAll().stream().filter(q->q.getPackId().equals(pack.getId()))
-                .sorted(Comparator.comparing(q -> rarity.findById(q.getRarityId()).orElseThrow().getId()))
-                .forEach(q -> {
-                    String rarityName=rarity.findById(q.getRarityId()).orElseThrow().getName();
-                    for(int i=0;i<q.getQuantity();i++)rarities.add(rarityName);
-                });
-            result.add(new PackData(code,pack.getPriceCredits(),List.copyOf(rarities)));
-        }
-        return result;
+        return packs.findAll().stream().filter(CardPack::isActive)
+            .sorted(Comparator.comparing(CardPack::getId)).map(this::packData).toList();
     }
     @Transactional
     public PurchaseResult purchase(Integer userId,String code) {
-        CardPack pack=packs.findByName(code==null?"":code.toUpperCase(Locale.ROOT))
-            .filter(p -> List.of("MEMORIES","MEDALS","RELICS").contains(p.getName()))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pacchetto non disponibile"));
         UserAccount user=users.findForUpdate(userId).orElseThrow();
         if(!user.isActive())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato");
+        catalogReadLock();
+        CardPack pack=packs.findByName(code==null?"":code.toUpperCase(Locale.ROOT))
+            .filter(CardPack::isActive).filter(this::basePack)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pacchetto non disponibile"));
         if(user.getCreditBalance()<pack.getPriceCredits()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Crediti insufficienti");
         PackPurchase acquired=purchases.save(new PackPurchase(userId,pack.getId(),pack.getPriceCredits()));
         economyService.recordTransaction(user,-pack.getPriceCredits(),"PACK_PURCHASE",null,acquired.getId(),null);
-        return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus());
+        return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus(),pack.getImageUrl(),true,pack.getDisplayName());
     }
+    @Transactional(readOnly=true)
     public List<PurchaseResult> inventory(Integer userId) {
         return purchases.findByUserIdOrderByPurchasedAtDesc(userId).stream()
             .filter(x -> "UNOPENED".equals(x.getStatus()))
             .map(x -> new PurchaseResult(x.getId(),packs.findById(x.getPackId()).orElseThrow().getName(),
-                x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus())).toList();
+                x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus(),packs.findById(x.getPackId()).orElseThrow().getImageUrl(),basePack(packs.findById(x.getPackId()).orElseThrow()),packs.findById(x.getPackId()).orElseThrow().getDisplayName())).toList();
     }
     @Transactional
     public List<CardData> open(Integer userId,Long packId) {
@@ -83,10 +87,9 @@ public class ShopService {
         if(!"UNOPENED".equals(purchase.getStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Questa bustina è già stata aperta");
         CardPack pack=packs.findById(purchase.getPackId()).orElseThrow();
-        if(!List.of("MEMORIES","MEDALS","RELICS").contains(pack.getName()))
+        if(!basePack(pack))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Consumabili non ottenibili nella versione Base");
-        PackData contents=packs().stream().filter(p -> p.code().equals(pack.getName()))
-            .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,"Pacchetto non attivo"));
+        PackData contents=packData(pack);
         if(contents.rarities().size()!=5)
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Configurazione bustina non valida: servono 5 carte");
         List<ElderCard> selected=new ArrayList<>();
