@@ -110,6 +110,34 @@ class BackofficeManagementPostgresTest {
             assertTrue(audit.findAll().stream().anyMatch(a->id==a.getOperatorId()&&"pack_purchases".equals(a.getTableName())&&String.valueOf(gifted.id()).equals(a.getRecordId())&&"CREATE".equals(a.getOperation())&&a.getDetails().contains("Autoregalo collaudo")));
         }
     }
+    @Test void adminCannotGiftToAnotherAdmin(){
+        UserAccount actor=player("ADMIN"),peer=player("ADMIN");
+        assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,()->admin.gift(actor.getId(),peer.getId(),Map.of("packId",1,"reason","Non consentito"))).getStatusCode());
+    }
+    @Test void ordinaryPlayerCannotGrantOwnCreditsOrPacks(){
+        UserAccount user=player("USER");int id=user.getId();
+        assertEquals(Boolean.FALSE,ownRow(user).get("__canAdjustCredits"));
+        assertEquals(Boolean.FALSE,ownRow(user).get("__canGift"));
+        assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,()->admin.credits(id,id,Map.of("amount",10,"reason","Non consentito"))).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,()->admin.gift(id,id,Map.of("packId",1,"reason","Non consentito"))).getStatusCode());
+    }
+    @Test void staffCannotGiftInactivePackToSelf(){
+        UserAccount actor=player("ADMIN");int packId=em.createQuery("select p from CardPack p where p.name = :name",CardPack.class)
+            .setParameter("name","MEMORIES").getSingleResult().getId();
+        admin.packEdit(actor.getId(),packId,Map.of("active",false));
+        assertEquals(HttpStatus.CONFLICT,assertThrows(ResponseStatusException.class,()->admin.gift(actor.getId(),actor.getId(),Map.of("packId",packId,"reason","Pacchetto ritirato"))).getStatusCode());
+    }
+    @Test void developerCannotMakeOwnBalanceNegative(){
+        UserAccount user=player("DEVELOPER");
+        assertEquals(HttpStatus.CONFLICT,assertThrows(ResponseStatusException.class,()->admin.credits(user.getId(),user.getId(),Map.of("amount",-1,"reason","Saldo insufficiente"))).getStatusCode());
+    }
+    @Test void faqGroupIsPersistedAndPreservedOnContentOnlyEdit(){
+        UserAccount dev=player("DEVELOPER");
+        int id=id(admin.publication(dev.getId(),null,Map.of("kind","faq","title","Test categoria","content","Risposta","group","Gioco | Mazzi | Regole")));
+        assertEquals("Gioco | Mazzi | Regole",publications.findById(id).orElseThrow().getMetaDescription());
+        admin.publication(dev.getId(),id,Map.of("kind","faq","title","Test categoria","content","Nuova risposta"));
+        assertEquals("Gioco | Mazzi | Regole",publications.findById(id).orElseThrow().getMetaDescription());
+    }
     @Test void cardCreateRetireAndReactivatePreserveCatalogIdentity() {
         UserAccount dev=player("DEVELOPER");
         var r=rarities.findByNameIgnoreCase("DIAMOND").orElseThrow();
