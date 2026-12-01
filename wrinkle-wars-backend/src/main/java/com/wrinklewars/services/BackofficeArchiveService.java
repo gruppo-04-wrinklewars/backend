@@ -86,7 +86,7 @@ import org.springframework.web.server.ResponseStatusException;
   if(tables().stream().noneMatch(t->table.equals(t.get("name"))))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Archivio non disponibile");
   int current=BackofficeQueryService.page(page,size,org.springframework.data.domain.Sort.unsorted()).getPageNumber();
   String name=em.getMetamodel().entity(clazz).getName();
-  String where="";
+  String where=clazz==StaticPage.class?" where (e.slug like 'faq-%' or e.slug like 'annuncio-%')":"";
   var rows=em.createQuery("select e from "+name+" e"+where+" order by e."+idField(clazz).getName()+" desc",clazz)
     .setFirstResult(current*size).setMaxResults(size).getResultList().stream().map(bean->{
        Map<String,Object> result=row(bean);

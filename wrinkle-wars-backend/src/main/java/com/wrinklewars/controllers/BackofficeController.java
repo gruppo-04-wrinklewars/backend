@@ -44,8 +44,14 @@ public class BackofficeController {
  @PutMapping("/users/{id}/credits") public Map<String,Object> credits(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.credits(access.require(req).getId(),id,data);}
  @PutMapping("/users/{id}/active") public Map<String,Object> active(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.accountState(access.require(req).getId(),id,data);}
  @DeleteMapping("/users/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void erase(@PathVariable int id,HttpServletRequest req){management.deleteAccount(access.require(req).getId(),id);}
+ @PostMapping("/users/{id}/gift") @ResponseStatus(HttpStatus.NO_CONTENT) public void gift(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){management.gift(access.require(req).getId(),id,data);}
  @PostMapping("/catalog/{kind}") public Map<String,Object> addCard(@PathVariable String kind,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.createCard(access.require(req).getId(),kind,data);}
  @PutMapping("/catalog/{kind}/{id}") public Map<String,Object> editCard(@PathVariable String kind,@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.cardEdit(access.require(req).getId(),kind,id,data);}
+ @PostMapping("/packs") public Map<String,Object> addPack(@RequestBody Map<String,Object> data,HttpServletRequest req){return management.createPack(access.require(req).getId(),data);}
+ @PutMapping("/packs/{id}") public Map<String,Object> editPack(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.packEdit(access.require(req).getId(),id,data);}
+ @PostMapping("/publications") public Map<String,Object> publication(@RequestBody Map<String,Object> body,HttpServletRequest req){return management.publication(access.require(req).getId(),null,body);}
+ @PutMapping("/publications/{id}") public Map<String,Object> publicationEdit(@PathVariable int id,@RequestBody Map<String,Object> body,HttpServletRequest req){return management.publication(access.require(req).getId(),id,body);}
+ @DeleteMapping("/publications/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void withdraw(@PathVariable int id,HttpServletRequest req){management.withdrawPublication(access.require(req).getId(),id);}
  private Map<String,Object> ticketSnapshot(SupportMessage ticket) {
    Map<String,Object> record=new LinkedHashMap<>();
    record.put("id",ticket.getId());

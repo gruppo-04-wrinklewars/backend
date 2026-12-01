@@ -8,6 +8,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "static_pages")
 public class StaticPage {
+    public StaticPage(String slug,String title,String content) {this.slug=slug;this.title=title;this.content=content;this.createdAt=Instant.now();this.updatedAt=this.createdAt;}
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

@@ -8,6 +8,18 @@ import java.time.Instant;
 @Entity
 @Table(name = "card_packs", indexes = {@Index(name = "idx_packs_mode", columnList = "game_mode_id")})
 public class CardPack {
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+    @Column(length = 100)
+    private String displayName;
+    public String getDisplayName() { return displayName; }
+    public void setDisplayName(String displayName) { this.displayName = displayName; }
+    @Column(length = 500)
+    private String imageUrl;
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
