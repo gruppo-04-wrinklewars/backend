@@ -27,6 +27,9 @@ class ShopConcurrencyPostgresTest {
     @Autowired CardInstanceRepository instances;
     @Autowired PurchasedCardRepository purchasedCards;
     @Autowired CreditTransactionRepository ledger;
+    @Autowired BackofficeManagementService management;
+    @Autowired RoleRepository roles;
+    @Autowired CardPackRepository packCatalog;
     private UserAccount register() {
         String key="race_"+UUID.randomUUID().toString().replace("-","");
         return auth.register(key+"@example.org",key,"Test","Player","TestPassword123!",true,true,AuthService.PRIVACY_POLICY_VERSION);
@@ -79,6 +82,29 @@ class ShopConcurrencyPostgresTest {
             assertEquals(3,users.findById(id).orElseThrow().getCreditBalance());
             assertEquals(2,users.findById(id).orElseThrow().getDailyStreak());
             assertEquals(1,ledger.findByUserIdOrderByCreatedAtDesc(id).stream().filter(t->t.getAmount()==3).count());
+        } finally {accounts.delete(users.findById(id).orElseThrow());}
+    }
+    @Test void concurrentStaffSelfCreditsNeverLoseSuccessfulAdjustments() throws Exception {
+        UserAccount staff=register();int id=staff.getId();
+        try {
+            staff.setRoleId(roles.findByNameIgnoreCase("DEVELOPER").orElseThrow().getId());users.saveAndFlush(staff);
+            int before=users.findById(id).orElseThrow().getCreditBalance();
+            // Both valid requests must commit; a lock exception or a lost adjustment fails this test.
+            assertEquals(List.of(true,true),race(()->{management.credits(id,id,Map.of("amount",10,"reason","Concurrent test"));return true;}));
+            assertEquals(before+20,users.findById(id).orElseThrow().getCreditBalance().intValue());
+            assertEquals(2,ledger.findByUserIdOrderByCreatedAtDesc(id).stream().filter(t->t.getAmount()==10).count());
+        } finally {accounts.delete(users.findById(id).orElseThrow());}
+    }
+    @Test void concurrentStaffGiftsCreateDistinctFreePacks() throws Exception {
+        UserAccount staff=register();int id=staff.getId();
+        try {
+            staff.setRoleId(roles.findByNameIgnoreCase("DEVELOPER").orElseThrow().getId());users.saveAndFlush(staff);
+            int packId=packCatalog.findByName("MEMORIES").orElseThrow().getId();
+            var before=purchases.findByUserIdOrderByPurchasedAtDesc(id).stream().map(PackPurchase::getId).toList();
+            int balance=users.findById(id).orElseThrow().getCreditBalance();
+            assertEquals(List.of(true,true),race(()->{management.gift(id,id,Map.of("packId",packId,"reason","Concurrent test"));return true;}));
+            var added=purchases.findByUserIdOrderByPurchasedAtDesc(id).stream().filter(p->!before.contains(p.getId())).toList();
+            assertEquals(2,added.size());assertEquals(2,added.stream().map(PackPurchase::getId).distinct().count());assertTrue(added.stream().allMatch(p->p.getCreditsSpent()==0));assertEquals(balance,users.findById(id).orElseThrow().getCreditBalance());
         } finally {accounts.delete(users.findById(id).orElseThrow());}
     }
 }
