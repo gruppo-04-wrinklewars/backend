@@ -93,7 +93,7 @@ import org.springframework.web.server.ResponseStatusException;
        result.put("__canManage",mayManageEntity(operator,bean));
        if(bean instanceof ElderCard c) enrichCard(result,c.getCardId());
        if(bean instanceof ConsumableCard c) enrichCard(result,c.getCardId());
-       if(bean instanceof UserAccount u){ result.put("role",em.find(Role.class,u.getRoleId()).getName()); result.put("__canManage",!u.isDeleted()&&operatorRank(operator)>rank(u.getRoleId())&&!Objects.equals(operator,u.getId())); }
+       if(bean instanceof UserAccount u){ result.put("role",em.find(Role.class,u.getRoleId()).getName()); result.put("__canManage",!u.isDeleted()&&operatorRank(operator)>rank(u.getRoleId())&&!Objects.equals(operator,u.getId())); boolean canGrant=!u.isDeleted()&&BackofficeManagementService.mayGrantBenefits(operatorRank(operator),rank(u.getRoleId()),Objects.equals(operator,u.getId())); result.put("__canAdjustCredits",canGrant); result.put("__canGift",canGrant&&u.isActive()); }
        return result;
      }).toList();
   Long total=em.createQuery("select count(e) from "+name+" e"+where,Long.class).getSingleResult();
