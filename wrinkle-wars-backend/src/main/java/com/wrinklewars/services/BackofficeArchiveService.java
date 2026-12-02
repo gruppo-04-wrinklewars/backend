@@ -81,23 +81,76 @@ import org.springframework.web.server.ResponseStatusException;
    Object v=value(obj,f);result.put(f.getName(),v==null?null:v instanceof java.time.temporal.TemporalAccessor?v.toString():v);}
   return result;
  }
+ private record Filter(String where,Map<String,Object> values) {}
+ private Filter filter(Class<?> clazz,Map<String,String> input) {
+   List<String> conditions=new ArrayList<>(); Map<String,Object> values=new LinkedHashMap<>();
+   if(clazz==StaticPage.class) conditions.add("(e.slug like 'faq-%' or e.slug like 'annuncio-%')");
+   Set<String> allowed=clazz==UserAccount.class?Set.of("id","nickname","role","state"):
+       clazz==ElderCard.class?Set.of("id","name","rarityId","factionId","state"):
+       clazz==ConsumableCard.class?Set.of("id","name","state"):
+       clazz==CardCatalog.class?Set.of("id","name"):
+       clazz==CreditTransaction.class?Set.of("id","userId"):Set.of();
+   for(var entry:input.entrySet()) {
+     String k=entry.getKey(), v=entry.getValue();
+     if(!allowed.contains(k))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Filtro non supportato: "+k);
+     if(v==null||v.isBlank())continue; v=v.strip();
+     if(v.length()>100)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Filtro troppo lungo");
+     switch(k) {
+       case "id","rarityId","factionId","userId" -> {try { long n=Long.parseLong(v); if(n<=0)throw new NumberFormatException();
+           Object typed; if(k.equals("id")&&idField(clazz).getType()==Long.class)typed=Long.valueOf(n);else typed=Integer.valueOf(Math.toIntExact(n));
+           values.put(k,typed); conditions.add("e."+k+" = :"+k);
+         }catch(ArithmeticException|NumberFormatException ex){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"ID filtro non valido");}}
+       case "nickname" -> {values.put(k,v.toLowerCase(Locale.ROOT));conditions.add("locate(:nickname,lower(e.username)) > 0");}
+       case "name" -> {values.put(k,v.toLowerCase(Locale.ROOT));conditions.add(clazz==CardCatalog.class?"locate(:name,lower(e.name)) > 0":"exists (select c.id from CardCatalog c where c.id = e.cardId and locate(:name,lower(c.name)) > 0)");}
+       case "role" -> {v=v.toUpperCase(Locale.ROOT);if(!Set.of("OWNER","ADMIN","DEVELOPER","USER").contains(v))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ruolo non valido");values.put(k,v);conditions.add("exists (select r.id from Role r where r.id = e.roleId and r.name = :role)");}
+       case "state" -> {if(!Set.of("active","inactive","deleted").contains(v)||("deleted".equals(v)&&clazz!=UserAccount.class))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Stato non valido");conditions.add(clazz==UserAccount.class?("deleted".equals(v)?"e.deletedAt is not null":"e.deletedAt is null and e.active = "+"active".equals(v)):"e.active = "+"active".equals(v));}
+     }
+   }
+   return new Filter(conditions.isEmpty()?"":" where "+String.join(" and ",conditions),values);
+ }
+ private <T> TypedQuery<T> bind(TypedQuery<T> query,Filter f){f.values().forEach(query::setParameter);return query;}
+ private Class<?> readable(String table){Class<?> clazz=entity(table);if(tables().stream().noneMatch(t->table.equals(t.get("name"))))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Archivio non disponibile");return clazz;}
  @Transactional(readOnly=true)
- public Map<String,Object> list(String table,int page,int size,Integer operator){Class<?> clazz=entity(table);
-  if(tables().stream().noneMatch(t->table.equals(t.get("name"))))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Archivio non disponibile");
+ public Map<String,Object> list(String table,int page,int size,Integer operator){return list(table,page,size,operator,Map.of());}
+ @Transactional(readOnly=true)
+ public Map<String,Object> list(String table,int page,int size,Integer operator,Map<String,String> filters){Class<?> clazz=readable(table);
   int current=BackofficeQueryService.page(page,size,org.springframework.data.domain.Sort.unsorted()).getPageNumber();
-  String name=em.getMetamodel().entity(clazz).getName();
-  String where=clazz==StaticPage.class?" where (e.slug like 'faq-%' or e.slug like 'annuncio-%')":"";
-  var rows=em.createQuery("select e from "+name+" e"+where+" order by e."+idField(clazz).getName()+" desc",clazz)
-    .setFirstResult(current*size).setMaxResults(size).getResultList().stream().map(bean->{
+  String name=em.getMetamodel().entity(clazz).getName(); Filter f=filter(clazz,filters);
+  var rows=bind(em.createQuery("select e from "+name+" e"+f.where()+" order by e."+idField(clazz).getName()+" desc",clazz),f)
+    .setFirstResult(current*size).setMaxResults(size).getResultList().stream().map(bean->displayRow(bean,operator)).toList();
+  Long total=bind(em.createQuery("select count(e) from "+name+" e"+f.where(),Long.class),f).getSingleResult();
+  return Map.of("items",rows,"total",total,"page",current,"size",size,"totalPages",(total+size-1)/size);
+ }
+ private Map<String,Object> displayRow(Object bean,Integer operator){
        Map<String,Object> result=row(bean);
        result.put("__canManage",mayManageEntity(operator,bean));
        if(bean instanceof ElderCard c) enrichCard(result,c.getCardId());
        if(bean instanceof ConsumableCard c) enrichCard(result,c.getCardId());
        if(bean instanceof UserAccount u){ result.put("role",em.find(Role.class,u.getRoleId()).getName()); result.put("__canManage",!u.isDeleted()&&operatorRank(operator)>rank(u.getRoleId())&&!Objects.equals(operator,u.getId())); boolean canGrant=!u.isDeleted()&&BackofficeManagementService.mayGrantBenefits(operatorRank(operator),rank(u.getRoleId()),Objects.equals(operator,u.getId())); result.put("__canAdjustCredits",canGrant); result.put("__canGift",canGrant&&u.isActive()); }
        return result;
-     }).toList();
-  Long total=em.createQuery("select count(e) from "+name+" e"+where,Long.class).getSingleResult();
-  return Map.of("items",rows,"total",total,"page",current,"size",size,"totalPages",(total+size-1)/size);
+ }
+ private static final Map<String,List<String>> CSV_COLUMNS=Map.of(
+    "users",List.of("id","username","role","active","creditBalance","createdAt"),
+    "elder_cards",List.of("id","cardId","name","rarityId","factionId","atk","hp","weight","active"),
+    "consumable_cards",List.of("id","cardId","name","consumableCategoryId","effectCode","active"),
+    "cards",List.of("id","name","nickname","cardTypeId"),
+    "credit_transactions",List.of("id","userId","transactionTypeId","amount","createdAt"));
+ @Transactional(readOnly=true)
+ public String export(String table,Integer operator,Map<String,String> filters){
+   List<String> columns=CSV_COLUMNS.get(table); if(columns==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Esportazione non supportata");
+   Class<?> clazz=readable(table); Filter f=filter(clazz,filters); String name=em.getMetamodel().entity(clazz).getName();
+   // CSV is stricter than on-screen archive: never export another peer/higher account or its transactions.
+   if(clazz==UserAccount.class||clazz==CreditTransaction.class){
+      int actor=operatorRank(operator); if(actor<1)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Backoffice riservato");
+      var roles=em.createQuery("select r from Role r",Role.class).getResultList().stream().filter(r->rank(r.getId())<actor).map(Role::getId).toList();
+      String scope=clazz==UserAccount.class?"(e.id = :csvActor or e.roleId in :csvRoles)":"exists (select u.id from UserAccount u where u.id = e.userId and (u.id = :csvActor or u.roleId in :csvRoles))";
+      f.values().put("csvActor",operator);f.values().put("csvRoles",roles);f=new Filter(f.where().isEmpty()?" where "+scope:f.where()+" and "+scope,f.values());
+   }
+   var data=bind(em.createQuery("select e from "+name+" e"+f.where()+" order by e."+idField(clazz).getName()+" desc",clazz),f).setMaxResults(10001).getResultList();
+   if(data.size()>10000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Limite 10000 righe: restringere i filtri");
+   StringBuilder csv=new StringBuilder("\uFEFF").append(String.join(",",columns)).append("\r\n");
+   for(var bean:data){var r=displayRow(bean,operator);csv.append(String.join(",",columns.stream().map(k->BackofficeQueryService.cell(r.get(k))).toList())).append("\r\n");}
+   return csv.toString();
  }
  private void enrichCard(Map<String,Object> row,Integer id){CardCatalog c=em.find(CardCatalog.class,id);if(c!=null){row.put("name",c.getName());row.put("imageUrl",c.getImageUrl());row.put("description",c.getDescription());}}
  /** Hierarchy also applies to ticket ownership. */
