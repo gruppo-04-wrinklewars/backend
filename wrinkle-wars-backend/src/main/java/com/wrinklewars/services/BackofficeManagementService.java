@@ -31,9 +31,25 @@ public class BackofficeManagementService {
  static boolean mayManage(int actor,int target,boolean self,boolean restricted){return !self&&actor>target&&actor>0&&(!restricted||actor>=2);}
  /** Credits and gifts share the same staff hierarchy, including personal operations. */
  static boolean mayGrantBenefits(int actor,int target,boolean self){return self?actor==target&&actor>=1&&actor<=3:mayManage(actor,target,false,false);}
- private UserAccount operator(int id){UserAccount u=get(UserAccount.class,id);if(!u.isActive()||u.isDeleted()||u.isStaffSetupRequired()||rank(u)<1)throw forbidden();return u;}
+ private UserAccount requireStaff(UserAccount u){if(!u.isActive()||u.isDeleted()||u.isStaffSetupRequired()||rank(u)<1)throw forbidden();return u;}
+ private UserAccount operator(int id){return requireStaff(get(UserAccount.class,id));}
  private UserAccount target(int actor,int id,boolean restricted){UserAccount a=operator(actor);UserAccount u=em.find(UserAccount.class,id,LockModeType.PESSIMISTIC_WRITE);if(u==null||u.isDeleted())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Account non disponibile");if(!mayManage(rank(a),rank(u),actor==id,restricted))throw forbidden();return u;}
- private UserAccount benefitTarget(int actor,int id){UserAccount a=operator(actor);UserAccount u=em.find(UserAccount.class,id,LockModeType.PESSIMISTIC_WRITE);if(u==null||u.isDeleted())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Account non disponibile");if(!mayGrantBenefits(rank(a),rank(u),actor==id))throw forbidden();return u;}
+ private UserAccount benefitTarget(int actor,int id){
+  // For self-benefits acquire the write lock on the first read, before validating staff.
+  // Reading the versioned entity first without a lock can fail when upgrading a stale version.
+  UserAccount a,u;
+  if(actor==id){
+   u=em.find(UserAccount.class,id,LockModeType.PESSIMISTIC_WRITE);
+   if(u==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Account non disponibile");
+   a=requireStaff(u);
+  }else{
+   a=operator(actor);
+   u=em.find(UserAccount.class,id,LockModeType.PESSIMISTIC_WRITE);
+  }
+  if(u==null||u.isDeleted())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Account non disponibile");
+  if(!mayGrantBenefits(rank(a),rank(u),actor==id))throw forbidden();
+  return u;
+ }
  private static void keys(Map<String,Object> m,String... allowed){if(!Set.of(allowed).containsAll(m.keySet()))throw bad("Campi non consentiti");}
  private static String text(Map<String,Object> m,String key,int max,boolean required){Object raw=m.get(key);if(raw==null&&!required)return null;if(!(raw instanceof String))throw bad("Campo non valido: "+key);String s=((String)raw).strip();if(s.isEmpty()){if(required)throw bad("Campo obbligatorio: "+key);return null;}if(s.length()>max)throw bad("Campo troppo lungo: "+key);return s;}
  static int integer(Map<String,Object> m,String key,int min,int max){try{int n=Integer.parseInt(Objects.toString(m.get(key),""));if(n<min||n>max)throw new IllegalArgumentException();return n;}catch(RuntimeException e){throw bad("Valore intero non valido: "+key);}}
