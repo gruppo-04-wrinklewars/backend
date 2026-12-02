@@ -29,6 +29,13 @@ public class StaticPage {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    private Instant publishAt;
+    private Instant expireAt;
+    public Instant getPublishAt(){return publishAt;}
+    public void setPublishAt(Instant value){publishAt=value;}
+    public Instant getExpireAt(){return expireAt;}
+    public void setExpireAt(Instant value){expireAt=value;}
+
     protected StaticPage() {}
 
     public Integer getId() { return id; }

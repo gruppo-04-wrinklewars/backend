@@ -127,6 +127,7 @@ import org.springframework.web.server.ResponseStatusException;
        if(bean instanceof ElderCard c) enrichCard(result,c.getCardId());
        if(bean instanceof ConsumableCard c) enrichCard(result,c.getCardId());
        if(bean instanceof UserAccount u){ result.put("role",em.find(Role.class,u.getRoleId()).getName()); result.put("__canManage",!u.isDeleted()&&operatorRank(operator)>rank(u.getRoleId())&&!Objects.equals(operator,u.getId())); boolean canGrant=!u.isDeleted()&&BackofficeManagementService.mayGrantBenefits(operatorRank(operator),rank(u.getRoleId()),Objects.equals(operator,u.getId())); result.put("__canAdjustCredits",canGrant); result.put("__canGift",canGrant&&u.isActive()); }
+       if(bean instanceof StaticPage p&&p.getSlug().startsWith("annuncio-"))result.put("publicationStatus",PublicationWindow.status(p.getPublishAt(),p.getExpireAt(),Instant.now()));
        return result;
  }
  private static final Map<String,List<String>> CSV_COLUMNS=Map.of(
