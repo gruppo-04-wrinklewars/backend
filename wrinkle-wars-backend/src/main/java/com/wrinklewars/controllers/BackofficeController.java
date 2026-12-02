@@ -21,18 +21,21 @@ public class BackofficeController {
  private final BackofficeAuditLogRepository audit;
  private final AuditTrailService auditTrail;
  private final BackofficeQueryService queries;
+ private final BackofficeStatisticsService statistics;
  public BackofficeController(BackofficeAuthorizationService access,BackofficeArchiveService archive,
    SupportMessageRepository tickets,TicketReplyRepository replies,BackofficeAuditLogRepository audit,
-    AuditTrailService auditTrail,BackofficeQueryService queries,BackofficeManagementService management){
+    AuditTrailService auditTrail,BackofficeQueryService queries,BackofficeManagementService management,BackofficeStatisticsService statistics){
+  this.statistics=statistics;
   this.management=management;
   this.access=access;this.archive=archive;this.tickets=tickets;this.replies=replies;this.audit=audit;this.auditTrail=auditTrail;this.queries=queries;
  }
  @GetMapping("/me") public Map<String,Object> me(HttpServletRequest req){UserAccount u=access.require(req);
   return Map.of("id",u.getId(),"role",access.role(u),"username",u.getUsername());}
- @GetMapping("/dashboard") public Map<String,Long> dashboard(HttpServletRequest req){access.require(req);return queries.dashboard();}
+ @GetMapping("/dashboard") public Map<String,Object> dashboard(@RequestParam(defaultValue="7") int days,HttpServletRequest req){access.require(req);return statistics.dashboard(days);}
  @GetMapping("/tables") public List<Map<String,Object>> tables(HttpServletRequest req){access.require(req);return archive.tables();}
- @GetMapping("/data/{table}") public Map<String,Object> rows(@PathVariable String table,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,HttpServletRequest req){
-  return archive.list(table,page,size,access.require(req).getId());}
+ @GetMapping("/data/{table}") public Map<String,Object> rows(@PathVariable String table,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,@RequestParam Map<String,String> parameters,HttpServletRequest req){
+  var filters=new LinkedHashMap<>(parameters);filters.remove("page");filters.remove("size");
+  return archive.list(table,page,size,access.require(req).getId(),filters);}
  @PostMapping("/data/{table}") public Map<String,Object> create(@PathVariable String table,@RequestBody Map<String,Object> body,HttpServletRequest req){
   return archive.create(table,body,access.require(req).getId());}
  @PutMapping("/data/{table}/{id}") public Map<String,Object> edit(@PathVariable String table,@PathVariable String id,

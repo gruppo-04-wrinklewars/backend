@@ -68,6 +68,13 @@ public class SessionIdentityService {
         return online;
     }
 
+    public int onlineCount() {
+        Set<Integer> ids = new HashSet<>();
+        Instant now = Instant.now();
+        presence.forEach((id, seen) -> { if (recentSession(id, seen, now)) ids.add(seen.userId()); });
+        return onlinePlayerIds(repository.findAllById(ids)).size();
+    }
+
     @Scheduled(fixedDelay = 60000)
     public void prunePresence() {
         Instant now = Instant.now();
