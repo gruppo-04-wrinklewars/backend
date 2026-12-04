@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores the card quantities associated with a deck.
+ */
 @org.hibernate.annotations.Check(constraints = "(quantity > 0)")
 @Entity
 @Table(name = "deck_compositions", uniqueConstraints = {@UniqueConstraint(name = "uq_composition", columnNames = {"deck_id", "card_id"})}, indexes = {@Index(name = "idx_composition_card", columnList = "card_id")})
