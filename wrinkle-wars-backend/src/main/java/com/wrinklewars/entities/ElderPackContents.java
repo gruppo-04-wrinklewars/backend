@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Defines elder card content for a pack.
+ */
 @org.hibernate.annotations.Check(constraints = "(quantity > 0)")
 @Entity
 @Table(name = "elder_pack_contents", uniqueConstraints = {@UniqueConstraint(name = "uq_contents_elders", columnNames = {"pack_id", "rarity_id"})}, indexes = {@Index(name = "idx_contents_elders_rarity", columnList = "rarity_id")})
