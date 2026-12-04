@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores the persisted reference data for factions.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '')")
 @Entity
 @Table(name = "factions")
