@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores a reference account role.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '')")
 @Entity
 @Table(name = "roles")
