@@ -1,6 +1,9 @@
 package com.wrinklewars.dto;
 import com.wrinklewars.entities.Challenge;
 import java.time.Instant;
+/**
+ * API representation of a challenge and its current status.
+ */
 public record ChallengeResponse(Long id,Integer challengerId,Integer challengedId,Long deckId,
     String mode,String status,Instant expiresAt,Instant completedAt,String challengerName,String opponentName) {
     public ChallengeResponse withNames(String challenger,String opponent) {
