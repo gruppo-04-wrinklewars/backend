@@ -19,12 +19,18 @@ public class AuditTrailService {
         this.repository = repository;
         this.json = json;
     }
+    /**
+     * Identifies sensitive field names that must not appear in audit output.
+     */
     private static boolean secret(String name) {
         String field = name.toLowerCase(Locale.ROOT);
         return field.contains("password") || field.contains("secret")
             || field.contains("token") || field.contains("avatardata")
             || field.contains("staffsetup") || field.equals("credentials");
     }
+    /**
+     * Produces an audit-safe representation of the supplied value.
+     */
     public static Map<String,Object> safe(Map<String,?> source) {
         Map<String,Object> result = new LinkedHashMap<>();
         if (source != null) source.forEach((key,value) -> {
@@ -32,6 +38,9 @@ public class AuditTrailService {
         });
         return result;
     }
+    /**
+     * Stores an administrative audit event with filtered before and after values.
+     */
     public void record(Integer operatorId, String action, String table, String recordId,
                        Map<String,?> before, Map<String,?> after) {
         Map<String,Object> previous = safe(before), current = safe(after);

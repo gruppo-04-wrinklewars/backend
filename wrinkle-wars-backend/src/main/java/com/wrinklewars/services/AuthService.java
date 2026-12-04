@@ -11,6 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Manages registration, authentication, starter resources, daily login rewards and staff activation.
+ */
 @Service
 public class AuthService {
     public static final String PRIVACY_POLICY_VERSION="2026-11-24-v4";
@@ -38,6 +41,9 @@ public class AuthService {
         this.decks=decks;this.compositions=compositions;this.gameModes=gameModes;
         this.encoder=encoder;this.economyService=economyService;this.privacyAcceptances=privacyAcceptances;
     }
+    /**
+     * Validates policy acceptance and account data, creates the user and allocates starter resources in one transaction.
+     */
     @Transactional
     public UserAccount register(String email,String username,String name,String surname,String password,
         boolean privacyRead,boolean dataProcessingAccepted,String policyVersion) {
@@ -58,6 +64,9 @@ public class AuthService {
         initializeStarter(user);
         return user;
     }
+    /**
+     * Assigns free starter packs and an initial deck from eligible catalog cards.
+     */
     private void initializeStarter(UserAccount user) {
         if(em!=null)em.lock(gameModes.findByNameIgnoreCase("BASE").orElseThrow(),jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         int memoriesPackId=packs.findByName("MEMORIES").orElseThrow().getId();
@@ -74,6 +83,9 @@ public class AuthService {
         }
         user.setGameInitialized(true);users.save(user);
     }
+    /**
+     * Initializes missing gameplay resources for staff without duplicating existing starter allocations.
+     */
     @Transactional
     public void initializeStaffResources() {
         for(UserAccount candidate:users.findAll()) {
@@ -91,6 +103,9 @@ public class AuthService {
             else {user.setGameInitialized(true);users.save(user);}
         }
     }
+    /**
+     * Checks credentials and account status before recording an eligible login.
+     */
     @Transactional
     public UserAccount authenticate(String email,String password) {
         String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
@@ -101,6 +116,9 @@ public class AuthService {
         updateStreak(user);
         return user;
     }
+    /**
+     * Updates login timestamps and awards daily streak credits at most once per Rome calendar day.
+     */
     private void updateStreak(UserAccount user) {
         Instant now=Instant.now();
         LocalDate today=now.atZone(EconomyService.ROMA).toLocalDate();
@@ -147,6 +165,9 @@ public class AuthService {
         updateStreak(user);
         return users.saveAndFlush(user);
     }
+    /**
+     * Verifies the old password before storing a hash of the replacement password.
+     */
     @Transactional
     public void changePassword(UserAccount user,String oldPassword,String newPassword) {
         if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");

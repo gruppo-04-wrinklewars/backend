@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Coordinates account profile changes, deactivation and physical erasure with related resource cleanup.
+ */
 @Service
 public class AccountService {
     private final EntityManager em;
@@ -36,6 +39,9 @@ public class AccountService {
         if(surname!=null){if(surname.length()>80)throw bad("Cognome troppo lungo");user.setSurname(surname.trim());}
         user.setUpdatedAt(Instant.now());return users.save(user);
     }
+    /**
+     * Deactivates the authenticated account under the account lifecycle rules.
+     */
     @Transactional
     public void deactivate(UserAccount user) {
         user=users.findForUpdate(user.getId()).orElseThrow();

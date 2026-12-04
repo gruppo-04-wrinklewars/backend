@@ -7,6 +7,9 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Aggregates administrative dashboard counters and time-series activity data.
+ */
 @Service
 public class BackofficeStatisticsService {
     private final EntityManager em;
