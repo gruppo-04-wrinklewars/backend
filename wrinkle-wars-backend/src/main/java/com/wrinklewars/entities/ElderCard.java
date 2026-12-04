@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores catalog attributes specific to elder cards.
+ */
 @org.hibernate.annotations.Check(constraints = "(atk > 0) AND (hp > 0) AND (weight > 0)")
 @Entity
 @Table(name = "elder_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_elders_card", columnNames = {"card_id"})}, indexes = {@Index(name = "idx_elders_faction", columnList = "faction_id"), @Index(name = "idx_elders_rarity", columnList = "rarity_id")})
