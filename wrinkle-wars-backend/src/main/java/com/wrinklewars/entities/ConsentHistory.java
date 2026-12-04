@@ -1,6 +1,9 @@
 package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
+/**
+ * Records changes to consent preferences.
+ */
 @Entity @Table(name="consent_history",indexes=@Index(name="idx_consents_user_date",columnList="user_id,recorded_at"))
 public class ConsentHistory {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
