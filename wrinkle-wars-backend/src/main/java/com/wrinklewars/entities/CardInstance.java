@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Represents an individual owned copy of a catalog card.
+ */
 @org.hibernate.annotations.Check(constraints = "(version >= 0) AND (status IN ('AVAILABLE', 'LOCKED_TRADE', 'LOCKED_CHALLENGE'))")
 @Entity
 @Table(name = "card_instances", indexes = {@Index(name = "idx_instances_user_card", columnList = "user_id, card_id"), @Index(name = "idx_instances_user_status", columnList = "user_id, status")})
@@ -15,8 +18,10 @@ public class CardInstance {
     private Integer userId;
     @Column(name = "card_id", nullable = false)
     private Integer cardId;
+    /** Availability or reservation state used by trade and challenge services. */
     @Column(nullable = false, length = 24)
     private String status;
+    /** Optimistic lock version, managed by the persistence provider. */
     @Version
     @Column(nullable = false)
     private Long version;
