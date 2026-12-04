@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores the persisted rarity configuration.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '') AND (max_copies_per_card > 0) AND (max_cards_per_deck IS NULL OR max_cards_per_deck > 0) AND (atk_min > 0 AND atk_max >= atk_min) AND (hp_min > 0 AND hp_max >= hp_min)")
 @Entity
 @Table(name = "rarities")
