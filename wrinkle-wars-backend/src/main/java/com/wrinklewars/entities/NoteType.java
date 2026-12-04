@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Defines reference data for note types.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '')")
 @Entity
 @Table(name = "note_types")
