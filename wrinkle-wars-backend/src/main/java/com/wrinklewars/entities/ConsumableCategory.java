@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Defines a reference category for consumable cards.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '')")
 @Entity
 @Table(name = "consumable_categories")

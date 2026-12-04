@@ -1,8 +1,12 @@
 package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
+/**
+ * Stores the single scheduled maintenance interval and its player-facing message.
+ */
 @Entity @Table(name="maintenance_window")
 public class MaintenanceWindow {
+    /** The service addresses one persistent window with a fixed identifier. */
     @Id private Integer id=1;
     @Column(nullable=false) private Instant startsAt;
     @Column(nullable=false) private Instant endsAt;

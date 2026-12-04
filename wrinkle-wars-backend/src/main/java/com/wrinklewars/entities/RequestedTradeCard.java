@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores a card requested as part of a trade.
+ */
 @org.hibernate.annotations.Check(constraints = "(quantity > 0)")
 @Entity
 @Table(name = "requested_trade_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_requested", columnNames = {"trade_id", "card_id"})}, indexes = {@Index(name = "idx_requested_card", columnList = "card_id")})

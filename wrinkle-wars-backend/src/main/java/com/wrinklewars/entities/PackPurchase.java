@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Records a pack assigned to or purchased by an account.
+ */
 @org.hibernate.annotations.Check(constraints = "(credits_spent >= 0)")
 @Entity
 @Table(name = "pack_purchases", indexes = {@Index(name = "idx_purchases_user_date", columnList = "user_id, purchased_at DESC"), @Index(name = "idx_purchases_pack", columnList = "pack_id")})

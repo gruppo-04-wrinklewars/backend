@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.io.Serializable;
 
+/**
+ * Stores the advantage relationship between factions.
+ */
 @org.hibernate.annotations.Check(constraints = "(strong_faction_id <> weak_faction_id) AND (attack_bonus > 0)")
 @Entity
 @Table(name = "faction_advantages", uniqueConstraints = {@UniqueConstraint(name = "uq_advantages_strong", columnNames = {"strong_faction_id"}), @UniqueConstraint(name = "uq_advantages_weak", columnNames = {"weak_faction_id"})})

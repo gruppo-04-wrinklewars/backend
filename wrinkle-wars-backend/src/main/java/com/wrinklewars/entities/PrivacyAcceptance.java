@@ -14,8 +14,8 @@ public class PrivacyAcceptance {
     @Column(nullable=false,length=32) private String policyVersion;
     @Column(nullable=false) private Instant acceptedAt;
     protected PrivacyAcceptance() {}
-    public PrivacyAcceptance(Integer userId,String versione){this.userId=userId;this.privacyRead=true;
-       this.dataProcessingAccepted=true;this.policyVersion=versione;this.acceptedAt=Instant.now();}
+    public PrivacyAcceptance(Integer userId,String acceptedVersion){this.userId=userId;this.privacyRead=true;
+       this.dataProcessingAccepted=true;this.policyVersion=acceptedVersion;this.acceptedAt=Instant.now();}
     public Long getId(){return id;}
     public Integer getUserId(){return userId;}
     public boolean isPrivacyRead(){return privacyRead;}

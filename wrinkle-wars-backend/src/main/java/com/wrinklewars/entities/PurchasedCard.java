@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Associates a pack purchase with a card obtained from it.
+ */
 @Entity
 @Table(name = "pack_purchase_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_purchases_cards_instance", columnNames = {"card_instance_id"})}, indexes = {@Index(name = "idx_purchases_cards_purchase", columnList = "purchase_id")})
 public class PurchasedCard {

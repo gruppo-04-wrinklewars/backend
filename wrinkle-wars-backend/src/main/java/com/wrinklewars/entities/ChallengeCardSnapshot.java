@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores reserved card information associated with a challenge.
+ */
 @org.hibernate.annotations.Check(constraints = "(sequence > 0) AND (btrim(card_name_snapshot) <> '') AND ( (faction_snapshot_id IS NOT NULL AND rarity_snapshot_id IS NOT NULL AND atk_snapshot IS NOT NULL AND atk_snapshot > 0 AND hp_snapshot IS NOT NULL AND hp_snapshot > 0 AND consumable_category_snapshot_id IS NULL AND effect_code_snapshot IS NULL AND effect_text_snapshot IS NULL) OR (faction_snapshot_id IS NULL AND rarity_snapshot_id IS NULL AND atk_snapshot IS NULL AND hp_snapshot IS NULL AND consumable_category_snapshot_id IS NOT NULL AND effect_code_snapshot IS NOT NULL AND effect_text_snapshot IS NOT NULL) )")
 @Entity
 @Table(name = "challenge_card_snapshots", uniqueConstraints = {@UniqueConstraint(name = "uq_cards_challenge_instance", columnNames = {"challenge_id", "user_id", "card_instance_id"}), @UniqueConstraint(name = "uq_cards_challenge_sequence", columnNames = {"challenge_id", "user_id", "sequence"})}, indexes = {@Index(name = "idx_cards_challenge_user", columnList = "user_id"), @Index(name = "idx_cards_challenge_instance", columnList = "card_instance_id"), @Index(name = "idx_cards_challenge_catalog", columnList = "card_id, card_type_id"), @Index(name = "idx_cards_challenge_type", columnList = "card_type_id"), @Index(name = "idx_cards_challenge_faction", columnList = "faction_snapshot_id"), @Index(name = "idx_cards_challenge_rarity", columnList = "rarity_snapshot_id"), @Index(name = "idx_cards_challenge_category", columnList = "consumable_category_snapshot_id")})

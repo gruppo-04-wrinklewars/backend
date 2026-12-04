@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores a pack definition, including availability and pricing.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '') AND (price_credits >= 0)")
 @Entity
 @Table(name = "card_packs", indexes = {@Index(name = "idx_packs_mode", columnList = "game_mode_id")})

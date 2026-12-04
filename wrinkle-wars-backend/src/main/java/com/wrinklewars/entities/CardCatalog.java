@@ -3,6 +3,9 @@ package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * Stores the shared catalog identity and metadata of a card.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '') AND (nickname IS NULL OR btrim(nickname) <> '') AND ((note_type_id IS NULL AND note IS NULL) OR (note_type_id IS NOT NULL AND note IS NOT NULL AND btrim(note) <> ''))")
 @Entity
 @Table(name = "cards", indexes = {@Index(name = "idx_cards_type", columnList = "card_type_id"), @Index(name = "idx_cards_type_note", columnList = "note_type_id")})

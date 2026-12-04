@@ -6,6 +6,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
 
+/**
+ * Provides Spring Data persistence operations for challenge card snapshot records, including the queries declared below.
+ */
 public interface ChallengeCardSnapshotRepository extends JpaRepository<ChallengeCardSnapshot, Long> {
     List<ChallengeCardSnapshot> findByChallengeIdOrderBySequence(Long challengeId);
 

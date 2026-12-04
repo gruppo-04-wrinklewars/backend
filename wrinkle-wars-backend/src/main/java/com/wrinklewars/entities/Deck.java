@@ -3,6 +3,9 @@ package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * Stores a player-owned deck and its game mode.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '') AND (version >= 0)")
 @Entity
 @Table(name = "decks", uniqueConstraints = {@UniqueConstraint(name = "uq_decks_name_user_mode", columnNames = {"user_id", "name", "game_mode_id"})}, indexes = {@Index(name = "idx_decks_user", columnList = "user_id"), @Index(name = "idx_decks_mode", columnList = "game_mode_id")})

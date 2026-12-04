@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Records a credit movement in the account ledger.
+ */
 @org.hibernate.annotations.Check(constraints = "(amount <> 0) AND (opponent_id IS NULL OR opponent_id <> user_id) AND (num_nonnulls(challenge_id, purchase_id, trade_id) <= 1)")
 @Entity
 @Table(name = "credit_transactions", uniqueConstraints = {@UniqueConstraint(name = "uq_transactions_user_challenge", columnNames = {"user_id", "challenge_id"}), @UniqueConstraint(name = "uq_transactions_purchase", columnNames = {"purchase_id"})}, indexes = {@Index(name = "idx_transactions_user_date", columnList = "user_id, created_at DESC"), @Index(name = "idx_transactions_type", columnList = "transaction_type_id"), @Index(name = "idx_transactions_opponent", columnList = "opponent_id"), @Index(name = "idx_transactions_challenge", columnList = "challenge_id"), @Index(name = "idx_transactions_trade", columnList = "trade_id"), @Index(name = "idx_antifraud_daily", columnList = "user_id, transaction_type_id, created_at"), @Index(name = "idx_antifraud_opponent", columnList = "user_id, opponent_id, transaction_type_id, created_at")})

@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Defines consumable card content for a pack.
+ */
 @org.hibernate.annotations.Check(constraints = "(quantity > 0)")
 @Entity
 @Table(name = "consumable_pack_contents", uniqueConstraints = {@UniqueConstraint(name = "uq_contents_consumables", columnNames = {"pack_id", "consumable_category_id"})}, indexes = {@Index(name = "idx_contents_consumables_category", columnList = "consumable_category_id")})

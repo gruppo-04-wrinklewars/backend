@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores a card offered as part of a trade.
+ */
 @Entity
 @Table(name = "offered_trade_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_offers", columnNames = {"trade_id", "card_instance_id"})}, indexes = {@Index(name = "idx_offers_instance", columnList = "card_instance_id")})
 public class OfferedTradeCard {

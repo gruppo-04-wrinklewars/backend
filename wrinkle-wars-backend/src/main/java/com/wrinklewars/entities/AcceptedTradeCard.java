@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Persists the accepted card selection for a trade.
+ */
 @Entity
 @Table(name = "accepted_trade_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_accepted", columnNames = {"trade_id", "card_instance_id"})}, indexes = {@Index(name = "idx_accepted_instance", columnList = "card_instance_id")})
 public class AcceptedTradeCard {

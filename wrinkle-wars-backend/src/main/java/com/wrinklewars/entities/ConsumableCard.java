@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores catalog attributes specific to consumable cards.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(effect_code) <> '') AND (btrim(effect_text) <> '')")
 @Entity
 @Table(name = "consumable_cards", uniqueConstraints = {@UniqueConstraint(name = "uq_consumables_card", columnNames = {"card_id"}), @UniqueConstraint(name = "uq_consumables_code", columnNames = {"effect_code"})}, indexes = {@Index(name = "idx_consumables_category", columnList = "consumable_category_id")})

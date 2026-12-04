@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores historical ownership transfers of individual cards.
+ */
 @org.hibernate.annotations.Check(constraints = "(previous_owner_id <> new_owner_id)")
 @Entity
 @Table(name = "card_transfer_history", uniqueConstraints = {@UniqueConstraint(name = "uq_transfers_trade_instance", columnNames = {"trade_id", "card_instance_id"})}, indexes = {@Index(name = "idx_transfers_instance_date", columnList = "card_instance_id, transferred_at DESC"), @Index(name = "idx_transfers_previous", columnList = "previous_owner_id"), @Index(name = "idx_transfers_new", columnList = "new_owner_id")})

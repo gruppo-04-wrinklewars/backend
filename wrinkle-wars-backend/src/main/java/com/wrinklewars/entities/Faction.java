@@ -1,5 +1,8 @@
 package com.wrinklewars.entities;
 
+/**
+ * Defines a gameplay faction identifier.
+ */
 public enum Faction {
     WISE,
     GRUMBLERS,

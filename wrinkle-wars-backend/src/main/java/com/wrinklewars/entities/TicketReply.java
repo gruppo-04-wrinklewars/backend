@@ -1,6 +1,9 @@
 package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
+/**
+ * Stores a reply associated with a support request.
+ */
 @Entity @Table(name="ticket_replies",indexes=@Index(name="idx_replies_ticket_date",columnList="ticket_id,created_at"))
 @org.hibernate.annotations.Check(constraints="btrim(text) <> ''")
 public class TicketReply {

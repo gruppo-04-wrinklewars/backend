@@ -1,6 +1,9 @@
 package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
+/**
+ * Stores a player support request and its current state.
+ */
 @org.hibernate.annotations.Check(constraints="(type IN ('CONTACT','SUPPORT')) AND (status IN ('OPENED','IN_PROGRESS','RESOLVED','CLOSED')) AND (btrim(message) <> '')")
 @Entity @Table(name="support_messages",indexes={@Index(name="idx_support_user",columnList="user_id,created_at"),@Index(name="idx_support_email",columnList="email,created_at")})
 public class SupportMessage {
