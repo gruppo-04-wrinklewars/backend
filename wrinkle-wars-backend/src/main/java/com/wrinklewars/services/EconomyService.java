@@ -18,10 +18,16 @@ public class EconomyService {
     public EconomyService(UserAccountRepository users, TransactionTypeRepository cardTypes, CreditTransactionRepository ledger) {
         this.users=users;this.cardTypes=cardTypes;this.ledger=ledger;
     }
+    /**
+     * Records a credit movement and applies the corresponding account balance change.
+     */
     @Transactional
     public int recordTransaction(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent) {
         return recordTransaction(user,value,type,challenge,purchase,opponent,null);
     }
+    /**
+     * Records a credit movement and applies the corresponding account balance change.
+     */
     @Transactional
     public int recordTransaction(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent,String description) {
         if(value==0) return user.getCreditBalance();

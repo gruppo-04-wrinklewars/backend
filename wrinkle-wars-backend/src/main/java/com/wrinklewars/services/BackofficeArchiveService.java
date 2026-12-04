@@ -136,6 +136,9 @@ import org.springframework.web.server.ResponseStatusException;
     "consumable_cards",List.of("id","cardId","name","consumableCategoryId","effectCode","active"),
     "cards",List.of("id","name","nickname","cardTypeId"),
     "credit_transactions",List.of("id","userId","transactionTypeId","amount","createdAt"));
+ /**
+  * Builds export data using the same scoped access restrictions as archive reads.
+  */
  @Transactional(readOnly=true)
  public String export(String table,Integer operator,Map<String,String> filters){
    List<String> columns=CSV_COLUMNS.get(table); if(columns==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Esportazione non supportata");
@@ -230,6 +233,9 @@ import org.springframework.web.server.ResponseStatusException;
    }
    return actor>0;
  }
+ /**
+  * Checks whether the staff member may access records associated with the relevant accounts.
+  */
  public void requireUserScope(Integer operator,Integer userId) {
    if(userId==null)return;
    UserAccount target=em.find(UserAccount.class,userId);
@@ -237,16 +243,28 @@ import org.springframework.web.server.ResponseStatusException;
      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
        "Non puoi modificare informazioni appartenenti a questo account");
  }
+ /**
+  * Rejects attempts to edit password-related fields through generic administration.
+  */
  void forbidPasswords(Map<String,Object> changes) {
    if(changes.keySet().stream().anyMatch(field ->
       field.toLowerCase(Locale.ROOT).contains("password")))
      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
        "Le password non possono essere create o modificate dal backoffice");
  }
+ /**
+  * Applies the generic creation policy before persisting a permitted record.
+  */
  @Transactional
  public Map<String,Object> create(String table,Map<String,Object> changes,Integer operator){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Usa le operazioni amministrative dedicate");}
+ /**
+  * Checks field and record permissions before applying a generic update.
+  */
  @Transactional
  public Map<String,Object> update(String table,String rawId,Map<String,Object> changes,Integer operator){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Usa le operazioni amministrative dedicate");}
+ /**
+  * Checks whether a generic deletion is permitted before modifying persistent data.
+  */
  @Transactional
  public void delete(String table,String rawId,Integer operator){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Usa le operazioni amministrative dedicate");}
 }

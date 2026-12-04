@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Coordinates challenge and trade state transitions, participant locks and card reservations.
+ */
 @Service
 public class SocialService {
     private final UserAccountRepository users;
@@ -54,6 +57,9 @@ public class SocialService {
     }
     private String playerName(Integer id){return id==null?"Account eliminato":users.findById(id).map(UserAccount::historicalName).orElse("Account eliminato");}
     private void lockUser(Integer id){users.findForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));}
+    /**
+     * Locks both participant accounts in stable identifier order to avoid inconsistent concurrent updates.
+     */
     private void lockParticipants(Integer a,Integer b){if(a==null||b==null)throw conflict("Account eliminato");java.util.stream.Stream.of(a,b).distinct().sorted().forEach(this::lockUser);}
     private void requireActive(Integer id){if(!users.findById(id).map(UserAccount::isActive).orElse(false))throw conflict("Account disattivato");}
     @Transactional
@@ -61,6 +67,9 @@ public class SocialService {
         expire();return challenges.findByChallengerIdOrOpponentIdOrderByCreatedAtDesc(userId,userId)
             .stream().map(this::challengeResponse).toList();
     }
+    /**
+     * Checks participants and deck validity, creates a pending challenge and reserves the sender's cards.
+     */
     @Transactional
     public ChallengeResponse sendChallenge(Integer senderId,Integer recipientId,Long deckId) {
         lockParticipants(senderId,recipientId);
@@ -75,6 +84,9 @@ public class SocialService {
         gameService.reserve(s,senderId,deckId);
         return challengeResponse(s);
     }
+    /**
+     * Checks participant authority and releases reservations when a pending challenge is rejected or cancelled.
+     */
     @Transactional
     public ChallengeResponse rejectChallenge(Integer userId,Long id,boolean cancel) {
         Challenge s=challenges.findForUpdate(id).orElseThrow(() ->
@@ -96,6 +108,9 @@ public class SocialService {
         gameService.release(s);
         return ChallengeResponse.from(s);
     }
+    /**
+     * Locks participants, validates the pending challenge and starts the battle with the selected deck.
+     */
     @Transactional
     public ChallengeResponse acceptChallenge(Integer userId,Long id,Long deckId) {
         Challenge candidate=challenges.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Sfida non trovata"));
@@ -115,8 +130,8 @@ public class SocialService {
         if(!users.findById(s.getChallengerId()).map(UserAccount::isActive).orElse(false))
             throw conflict("Lo sfidante ha disattivato il proprio account");
         if(deckId==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Seleziona un mazzo");
-        // Blocca ENTRAMBI i giocatori in ordine deterministico: evita due accettazioni
-        // concorrenti che facciano partire piu battaglie dello stesso partecipante.
+        // Lock both players in a deterministic order to prevent concurrent acceptances
+        // from starting multiple battles for the same participant.
         assertNotFighting(userId);
         if(fighting(s.getChallengerId()))throw conflict("Lo sfidante sta gia combattendo");
         return challengeResponse(gameService.startBattle(id,deckId,new java.security.SecureRandom().nextLong()));
@@ -160,6 +175,9 @@ public class SocialService {
             .filter(s -> userId.equals(s.getSenderId())||userId.equals(s.getRecipientId()))
             .sorted(Comparator.comparing(Trade::getCreatedAt).reversed()).map(this::response).toList();
     }
+    /**
+     * Creates an authorized trade request and reserves the offered card copy.
+     */
     @Transactional
     public TradeResponse sendTrade(Integer senderId,Integer recipientId,Long offeredId) {
         lockParticipants(senderId,recipientId);requireActive(senderId);other(senderId,recipientId);expire();
@@ -274,6 +292,9 @@ public class SocialService {
         if(!Instant.now().isBefore(s.getExpiresAt()))
             throw conflict("Lo scambio e scaduto. Aggiorna il registro.");
     }
+    /**
+     * Checks the reserved card before ownership can be transferred.
+     */
     private void verifyReservedCopy(CardInstance card,Integer owner) {
         if(!owner.equals(card.getUserId())||!"LOCKED_TRADE".equals(card.getStatus()))
             throw conflict("Una carta della proposta non e piu riservata");
@@ -288,6 +309,9 @@ public class SocialService {
         item.setPreviousOwnerId(from);item.setNewOwnerId(to);item.setTransferredAt(Instant.now());
         transfers.save(item);
     }
+    /**
+     * Releases the card reservations associated with a trade.
+     */
     private void releaseTrade(Trade s) {
         // Both copies are frozen during the counteroffer phase; free both when
         // rejected, cancelled or expired, without touching any other lock type.
@@ -327,6 +351,9 @@ public class SocialService {
             }
         }
     }
+    /**
+     * Expires overdue pending requests and releases their reserved resources.
+     */
     @Transactional
     public void expire() {
         Instant now=Instant.now();

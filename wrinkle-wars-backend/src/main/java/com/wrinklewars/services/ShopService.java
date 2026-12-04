@@ -12,6 +12,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Coordinates pack availability, purchases, inventory and opening under the applicable transaction and ownership rules.
+ */
 @Service
 public class ShopService {
     private final UserAccountRepository users;
@@ -38,7 +41,13 @@ public class ShopService {
         this.purchasedCards=purchasedCards;this.instances=instances;
         this.catalog=catalog;this.economyService=economyService;this.em=em;this.elderContents=elderContents;
     }
+    /**
+     * Acquires a shared configuration lock before reading eligible shop content.
+     */
     private void catalogReadLock(){GameModeConfiguration mode=em.createQuery("select m from GameModeConfiguration m where m.name = 'BASE'",GameModeConfiguration.class).getSingleResult();em.lock(mode,LockModeType.PESSIMISTIC_READ);}
+    /**
+     * Resolves the requested pack against the configured base-game catalog.
+     */
     private boolean basePack(CardPack p) {
         return "BASE".equalsIgnoreCase(em.find(GameModeConfiguration.class,p.getGameModeId()).getName());
     }
@@ -57,6 +66,9 @@ public class ShopService {
         return packs.findAll().stream().filter(CardPack::isActive)
             .sorted(Comparator.comparing(CardPack::getId)).map(this::packData).toList();
     }
+    /**
+     * Checks account resources and pack availability before recording the purchase and debit.
+     */
     @Transactional
     public PurchaseResult purchase(Integer userId,String code) {
         UserAccount user=users.findForUpdate(userId).orElseThrow();
@@ -70,6 +82,9 @@ public class ShopService {
         economyService.recordTransaction(user,-pack.getPriceCredits(),"PACK_PURCHASE",null,acquired.getId(),null);
         return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus(),pack.getImageUrl(),true,pack.getDisplayName());
     }
+    /**
+     * Lists the requesting player's pack inventory.
+     */
     @Transactional(readOnly=true)
     public List<PurchaseResult> inventory(Integer userId) {
         return purchases.findByUserIdOrderByPurchasedAtDesc(userId).stream()
@@ -77,6 +92,9 @@ public class ShopService {
             .map(x -> new PurchaseResult(x.getId(),packs.findById(x.getPackId()).orElseThrow().getName(),
                 x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus(),packs.findById(x.getPackId()).orElseThrow().getImageUrl(),basePack(packs.findById(x.getPackId()).orElseThrow()),packs.findById(x.getPackId()).orElseThrow().getDisplayName())).toList();
     }
+    /**
+     * Checks ownership and unopened state before allocating cards and recording the opening.
+     */
     @Transactional
     public List<CardData> open(Integer userId,Long packId) {
         if(!users.findForUpdate(userId).orElseThrow().isActive())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato");

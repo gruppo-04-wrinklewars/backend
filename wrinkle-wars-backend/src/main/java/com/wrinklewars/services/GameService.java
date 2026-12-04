@@ -14,6 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Coordinates deck validation, card reservations, battle lifecycle and reward settlement.
+ */
 @Service
 public class GameService {
     private final CardCatalogRepository catalog;
@@ -45,6 +48,9 @@ public class GameService {
     public UserAccount lockPlayer(Integer id) {
         return users.findForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));
     }
+    /**
+     * Rejects deck modifications while the deck is reserved by an incompatible operation.
+     */
     private void requireDeckEditable(Integer userId) {
         if (!lockPlayer(userId).isActive()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato");
         if (challenges.findByChallengerIdOrOpponentIdOrderByCreatedAtDesc(userId,userId).stream().anyMatch(c -> "PENDING".equals(c.getStatus()) && activeBattles.existsById(c.getId())))
@@ -53,8 +59,14 @@ public class GameService {
     public Set<Long> fightingCopies(Integer userId) {
         return snapshot.findInstancesInActiveBattlesForUser(userId).stream().filter(Objects::nonNull).collect(Collectors.toSet());
     }
+    /**
+     * Clears card locks that no longer correspond to active reservations.
+     */
     @Transactional
     public void clearObsoleteLocks() { instances.releaseObsoleteChallengeLocks(); }
+    /**
+     * Checks the selected deck against ownership, availability and the configured deck rules.
+     */
     public Map<String,Object> validate(Integer userId,List<Long> ids) {
         List<String> errors=new ArrayList<>();
         List<Long> cards=ids==null?List.of():ids;
@@ -89,10 +101,16 @@ public class GameService {
         return Map.of("valid",errors.isEmpty(),"weight",weight,"maxWeight",limit,
             "count",cards.size(),"maxFaction",cards.size()/2,"errors",errors);
     }
+    /**
+     * Rejects a deck that does not satisfy the validation rules.
+     */
     private void requireValid(Integer userId,List<Long> cards) {
         Map<String,Object> v=validate(userId,cards);
         if(!(boolean)v.get("valid"))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,String.join("; ",(List<String>)v.get("errors")));
     }
+    /**
+     * Validates and persists a player-owned deck and its composition.
+     */
     @Transactional
     public DeckSummary save(Integer ownerId,Long id,DeckRequest req) {
         if(id!=null)requireDeckEditable(ownerId);
@@ -119,6 +137,9 @@ public class GameService {
         return decks.findByUserIdOrderByUpdatedAtDesc(userId).stream().map(this::summary).toList();
     }
     public DeckSummary detail(Integer userId,Long id) {return summary(ownedDeck(userId,id));}
+    /**
+     * Resolves a deck only when it belongs to the requesting account.
+     */
     public Deck ownedDeck(Integer userId,Long id) {
         return decks.findById(id).filter(x -> x.getUserId().equals(userId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Mazzo non trovato"));
@@ -150,6 +171,9 @@ public class GameService {
         }
         challenges.flush();compositions.deleteAll(compositions.findByDeckId(id));compositions.flush();decks.deleteById(id);
     }
+    /**
+     * Records card reservations for a challenge so the selected copies cannot be reused incompatibly.
+     */
     @Transactional
     public List<ChallengeCardSnapshot> reserve(Challenge challenge,Integer ownerId,Long deckId) {
         if(em!=null)em.lock(gameModes.findByNameIgnoreCase("BASE").orElseThrow(),jakarta.persistence.LockModeType.PESSIMISTIC_READ);
@@ -176,6 +200,9 @@ public class GameService {
         }
         return saved;
     }
+    /**
+     * Releases the card reservations held for a challenge.
+     */
     @Transactional
     public void release(Challenge challenge) {
         Set<Long> stillReserved=snapshot.findInstancesInActiveBattles().stream().filter(Objects::nonNull).collect(Collectors.toSet());
@@ -265,6 +292,9 @@ public class GameService {
     public boolean isRunning(Long id){
         return activeBattles.existsById(id) && challenges.findById(id).map(x->"PENDING".equals(x.getStatus())).orElse(false);
     }
+    /**
+     * Returns the current battle progress for an authorized participant.
+     */
     public Map<String,Object> progress(Integer userId,Long id) {
         Challenge challenge=challenges.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if(!userId.equals(challenge.getChallengerId())&&!userId.equals(challenge.getOpponentId()))
@@ -316,9 +346,15 @@ public class GameService {
                 (c.getCompletedAt().equals(completedAt) && c.getId().compareTo(excludedId)<0))
             .map(c -> c.opponentSlotKey(userId)).distinct().toList();
     }
+    /**
+     * Counts distinct opponents for the applicable daily reward window.
+     */
     public int usedSlotsToday(Integer userId) {
         return RewardSlotPolicy.usedSlots(previousOpponents(userId,Instant.now(),null));
     }
+    /**
+     * Applies battle rewards under the configured eligibility and economy rules.
+     */
     private void grant(Integer userId,Integer opponent,Challenge challenge,int reward) {
         if(userId==null || reward<=0 || !RewardSlotPolicy.eligible(previousOpponents(userId,challenge.getCompletedAt(),challenge.getId()),challenge.opponentSlotKey(userId)))return;
         UserAccount user=users.findById(userId).orElseThrow();

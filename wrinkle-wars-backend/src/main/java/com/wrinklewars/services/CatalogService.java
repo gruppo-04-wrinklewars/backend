@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Converts persisted card catalog records into API representations.
+ */
 @Service
 public class CatalogService {
     private final CardCatalogRepository cards;

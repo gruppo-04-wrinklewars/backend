@@ -24,6 +24,14 @@ public class MatchmakingService {
         this.social = social;
     }
 
+    /**
+     * Selects an eligible opponent using presence and login recency before creating a pending challenge.
+     *
+     * @param senderId account requesting matchmaking
+     * @param deckId selected deck owned by the sender
+     * @return the pending challenge, not a started battle
+     * @throws ResponseStatusException if no eligible opponent is available or challenge validation fails
+     */
     public ChallengeResponse send(Integer senderId, Long deckId) {
         List<UserAccount> candidates = users.findAll().stream()
             .filter(u -> !senderId.equals(u.getId()))

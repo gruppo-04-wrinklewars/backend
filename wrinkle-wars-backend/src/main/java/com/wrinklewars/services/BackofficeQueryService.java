@@ -29,6 +29,9 @@ public class BackofficeQueryService {
         this.challenges=challenges; this.trades=trades; this.tickets=tickets;
     }
     private static final Sort AUDIT_SORT=Sort.by(Sort.Order.desc("operatedAt"),Sort.Order.desc("id"));
+    /**
+     * Validates pagination input before constructing the requested page.
+     */
     public static PageRequest page(int page,int size,Sort sort) {
         if(page<0 || size<1 || size>100 || (long)page*size>Integer.MAX_VALUE)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pagina o dimensione non valida (1–100 righe)");
@@ -44,6 +47,9 @@ public class BackofficeQueryService {
             if((actor!=null && actor<=0)||(from!=null && to!=null && !from.isBefore(to)))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Filtri audit non validi");
         }
+        /**
+         * Combines the supplied filters into a persistence query specification.
+         */
         Specification<BackofficeAuditLog> specification() {
             return (root,query,cb)-> {
                 List<Predicate> predicates=new ArrayList<>();
@@ -74,6 +80,9 @@ public class BackofficeQueryService {
         if((!trimmed.isEmpty()&&"=+-@".indexOf(trimmed.charAt(0))>=0)||s.startsWith("\t")||s.startsWith("\r")||s.startsWith("\n"))s="'"+s;
         return "\""+s.replace("\"","\"\"")+"\"";
     }
+    /**
+     * Produces CSV data from authorized and filtered backoffice records.
+     */
     @Transactional(readOnly=true)
     public String export(AuditFilter filter) {
         var results=audit.findAll(filter.specification(),PageRequest.of(0,10001,AUDIT_SORT));
