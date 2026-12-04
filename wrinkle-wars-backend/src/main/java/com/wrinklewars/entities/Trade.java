@@ -3,6 +3,9 @@ package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * Stores a trade request, participants and lifecycle state.
+ */
 @org.hibernate.annotations.Check(constraints = "(version >= 0) AND (status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'CANCELLED')) AND (sender_id <> recipient_id) AND (expires_at > created_at) AND (accepted_at IS NULL OR accepted_at >= created_at) AND (completed_at IS NULL OR (accepted_at IS NOT NULL AND completed_at >= accepted_at)) AND (status <> 'ACCEPTED' OR (accepted_at IS NOT NULL AND completed_at IS NOT NULL))")
 @Entity
 @Table(name = "trades", indexes = {@Index(name = "idx_trades_sender_status", columnList = "sender_id, status"), @Index(name = "idx_trades_recipient_status", columnList = "recipient_id, status"), @Index(name = "idx_trades_status_expiration", columnList = "status, expires_at")})
