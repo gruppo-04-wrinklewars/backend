@@ -1,6 +1,9 @@
 package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
+/**
+ * Stores a user's cookie preferences.
+ */
 @Entity @Table(name="cookie_preferences",uniqueConstraints=@UniqueConstraint(columnNames="user_id"))
 public class CookiePreference {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
