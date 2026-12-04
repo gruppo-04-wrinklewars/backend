@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Defines a reference credit transaction type.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(name) <> '')")
 @Entity
 @Table(name = "transaction_types")
