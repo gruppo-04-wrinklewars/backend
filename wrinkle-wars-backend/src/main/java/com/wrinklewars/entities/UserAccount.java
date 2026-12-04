@@ -3,6 +3,9 @@ package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * Stores account identity, status, role, balance and onboarding state.
+ */
 @org.hibernate.annotations.Check(constraints = "(btrim(username) <> '') AND (btrim(email) <> '') AND (btrim(password_hash) <> '') AND (credit_balance >= 0) AND (daily_streak >= 0) AND (version >= 0) AND ((active = TRUE AND deactivated_at IS NULL) OR (active = FALSE AND deactivated_at IS NOT NULL))")
 @Entity
 @Table(name = "users", indexes = {@Index(name = "idx_users_role", columnList = "role_id")})
