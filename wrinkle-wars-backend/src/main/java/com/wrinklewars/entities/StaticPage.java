@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 
+/**
+ * Stores a public content record and optional publication and expiry times.
+ */
 @org.hibernate.annotations.Check(constraints = "(slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$') AND (btrim(title) <> '') AND (btrim(content) <> '')")
 @Entity
 @Table(name = "static_pages")
@@ -29,7 +32,9 @@ public class StaticPage {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    /** Optional inclusive publication start; null means no lower bound. */
     private Instant publishAt;
+    /** Optional exclusive expiry; null means no upper bound. */
     private Instant expireAt;
     public Instant getPublishAt(){return publishAt;}
     public void setPublishAt(Instant value){publishAt=value;}
