@@ -5,6 +5,9 @@ import io.swagger.v3.oas.models.info.Info;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Provides metadata for the generated OpenAPI specification.
+ */
 @Configuration
 public class OpenApiConfiguration {
     @Bean

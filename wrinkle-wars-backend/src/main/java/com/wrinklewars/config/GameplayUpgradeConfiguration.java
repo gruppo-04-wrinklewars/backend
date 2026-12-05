@@ -10,6 +10,9 @@ import org.springframework.core.annotation.Order;
 /** Idempotent upgrade after catalog and staff initialization. */
 @Configuration
 public class GameplayUpgradeConfiguration {
+    /**
+     * Clears obsolete gameplay locks and initializes staff resources after staff bootstrap.
+     */
     @Bean @Order(30)
     CommandLineRunner upgradeGameplay(AuthService auth, GameService game) {
         return args -> {game.clearObsoleteLocks();auth.initializeStaffResources();};
