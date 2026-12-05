@@ -12,8 +12,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class MaintenanceService {
-    private final EntityManager em; private final AuditTrailService audit;
-    public MaintenanceService(EntityManager em,AuditTrailService audit){this.em=em;this.audit=audit;}
+    private final EntityManager em; private final AuditTrailService audit; private final NotificationService notifications;
+    public MaintenanceService(EntityManager em,AuditTrailService audit,NotificationService notifications){this.em=em;this.audit=audit;this.notifications=notifications;}
     /**
      * Tests whether the current instant is inside the maintenance interval, including its start and excluding its end.
      *
@@ -53,7 +53,8 @@ public class MaintenanceService {
         if(!(data.get("message") instanceof String message)||message.isBlank()||message.strip().length()>500)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Messaggio obbligatorio (max 500 caratteri)");
         lock();MaintenanceWindow w=em.find(MaintenanceWindow.class,1);var before=snapshot(w,now);
         if(w==null){w=new MaintenanceWindow(from,to,message.strip());em.persist(w);}else w.change(from,to,message.strip());
-        var after=snapshot(w,now);audit.record(actor,"UPDATE","maintenance_window","1",before,after);return after;
+        var after=snapshot(w,now);audit.record(actor,"UPDATE","maintenance_window","1",before,after);
+        if(!before.equals(after))notifications.maintenanceScheduled(from,to);return after;
     }
     /**
      * Removes the existing maintenance window and records its previous state in the audit trail.

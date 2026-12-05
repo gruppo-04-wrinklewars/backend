@@ -33,17 +33,18 @@ public class GameService {
     private final UserAccountRepository users;
     private final EconomyService economyService;
     private final ObjectMapper json;
+    private final NotificationService notifications;
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
     public GameService(CardCatalogRepository catalog,ElderCardRepository elders,
         CardInstanceRepository instances,DeckRepository decks,
         DeckCompositionRepository compositions,GameModeConfigurationRepository gameModes,
         FactionCatalogRepository factions,RarityCatalogRepository rarity,
         ChallengeRepository challenges,ActiveBattleRepository activeBattles,ChallengeCardSnapshotRepository snapshot,
-        UserAccountRepository users,EconomyService economyService,ObjectMapper json) {
+        UserAccountRepository users,EconomyService economyService,ObjectMapper json,NotificationService notifications) {
         this.catalog=catalog;this.elders=elders;this.instances=instances;this.decks=decks;
         this.compositions=compositions;this.gameModes=gameModes;this.factions=factions;
         this.rarity=rarity;this.challenges=challenges;this.activeBattles=activeBattles;this.snapshot=snapshot;
-        this.users=users;this.economyService=economyService;this.json=json;
+        this.users=users;this.economyService=economyService;this.json=json;this.notifications=notifications;
     }
     public UserAccount lockPlayer(Integer id) {
         return users.findForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));
@@ -285,6 +286,8 @@ public class GameService {
             grant(challenge.getChallengerId(),challenge.getOpponentId(),challenge,rewardA);
             grant(challenge.getOpponentId(),challenge.getChallengerId(),challenge,rewardB);
             release(challenge);
+            notifications.challenge(NotificationType.BATTLE_COMPLETED,challenge.getChallengerId(),challenge.getOpponentId(),challenge.getId());
+            notifications.challenge(NotificationType.BATTLE_COMPLETED,challenge.getOpponentId(),challenge.getChallengerId(),challenge.getId());
         }
     }
     /** Expose only turns already elapsed; never leak the final outcome early. */

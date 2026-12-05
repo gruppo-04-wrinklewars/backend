@@ -33,6 +33,7 @@ class SocialChallengeServiceTest {
     @Mock CardTransferRepository transfers;
     @Mock GameService gameService;
     @Mock EntityManager em;
+    @Mock com.wrinklewars.services.NotificationService notifications;
     @InjectMocks SocialService sociale;
 
     private Challenge nuovaSfida() {

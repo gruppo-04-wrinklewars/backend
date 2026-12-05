@@ -87,6 +87,9 @@ public class AccountService {
             exec("DELETE FROM backoffice_audit_logs WHERE table_name='"+table+"' AND record_id IN (SELECT CAST(id AS text) FROM "+table+" WHERE user_id=:uid)",id);
         exec("DELETE FROM backoffice_audit_logs WHERE table_name='deck_compositions' AND record_id IN (SELECT CAST(id AS text) FROM deck_compositions WHERE deck_id IN (SELECT id FROM decks WHERE user_id=:uid))",id);
         exec("DELETE FROM backoffice_audit_logs WHERE table_name='pack_purchase_cards' AND record_id IN (SELECT CAST(id AS text) FROM pack_purchase_cards WHERE purchase_id IN (SELECT id FROM pack_purchases WHERE user_id=:uid) OR card_instance_id IN (SELECT id FROM card_instances WHERE user_id=:uid))",id);
+        // Preserve other recipients' notices without retaining the erased actor identity.
+        exec("DELETE FROM notifications WHERE user_id=:uid",id);
+        exec("UPDATE notifications SET actor_id=NULL WHERE actor_id=:uid",id);
         exec("DELETE FROM cookie_preferences WHERE user_id=:uid",id);
         exec("DELETE FROM privacy_acceptances WHERE user_id=:uid",id);
         exec("DELETE FROM consent_history WHERE user_id=:uid",id);
