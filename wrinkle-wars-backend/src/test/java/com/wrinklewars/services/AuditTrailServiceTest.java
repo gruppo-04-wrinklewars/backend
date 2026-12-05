@@ -9,6 +9,7 @@ import org.mockito.ArgumentCaptor;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/** Checks audit before/after changes and exclusion of password fields. */
 class AuditTrailServiceTest {
  @Test void storesBeforeAfterAndDiffButNotPasswords() throws Exception{
    BackofficeAuditLogRepository repo=mock(BackofficeAuditLogRepository.class);

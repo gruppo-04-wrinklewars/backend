@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.anyCollection;
 
+/** Checks eligible opponent selection, online priority, recent activity and stable tie-breaking. */
 class MatchmakingServiceTest {
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final SessionIdentityService identity = mock(SessionIdentityService.class);

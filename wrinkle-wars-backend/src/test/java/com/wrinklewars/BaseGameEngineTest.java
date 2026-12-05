@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 
+/** Checks deterministic combat, simultaneous defeat handling and deck-exhaustion outcomes without a database. */
 class BaseGameEngineTest {
     private static BaseGameEngine.Fighter c(int id, String faction, int atk, int hp) {
         return new BaseGameEngine.Fighter(id, "Anziano " + id, faction, atk, hp);

@@ -29,7 +29,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Exercises real PostgreSQL constraints, account isolation and transactional game events. */
+/** Exercises persistent inbox authorization, read state, event delivery, deduplication, account erasure and rollback on isolated PostgreSQL. */
 @SpringBootTest @ActiveProfiles("test") @Transactional
 @EnabledIfEnvironmentVariable(named="WW_BE32_DB_TEST",matches="true")
 class NotificationPostgresTest {

@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+/** Checks independent request and reset-attempt limits without contacting an email provider. */
 class PasswordResetDispatcherTest {
     @Test void limitsRequestsIndependentlyOfAccountExistence() {
         var service=mock(PasswordResetService.class); var mail=mock(PasswordResetMailer.class);

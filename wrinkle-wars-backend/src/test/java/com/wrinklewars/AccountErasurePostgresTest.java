@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Opt-in integration test. Run only against a disposable PostgreSQL database. */
+/** Checks hard account erasure, removal of personal references and preservation of surviving match history on disposable PostgreSQL. */
 @SpringBootTest
 @Transactional
 @EnabledIfEnvironmentVariable(named="WW_ERASURE_DB_TEST",matches="true")

@@ -7,7 +7,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 // is not readiness: the FAQ seed is committed atomically by the final runner (@Order(40)).
 // These exact seed counts apply only to this fresh, disposable database.
 const readyDeadline=Date.now()+300000;
-let ready=false,lastReadiness='nessuna risposta',attempt=0;
+let ready=false,lastReadiness='no response',attempt=0;
 async function probe(path){
  const r=await fetch(base+path,{signal:AbortSignal.timeout(3000)});
  if(!r.ok)throw new Error(`${path}: HTTP ${r.status}`);
@@ -18,16 +18,16 @@ while(Date.now()<readyDeadline){
  try{
   const publications=await probe('/api/public/publications');
   const faqs=Array.isArray(publications)?publications.filter(p=>p.kind==='faq').length:0;
-  if(faqs!==228)throw new Error(`FAQ inizializzate: ${faqs}/228`);
+  if(faqs!==228)throw new Error(`Seeded FAQs: ${faqs}/228`);
   const [cards,packs,maintenance]=await Promise.all([probe('/api/cards'),probe('/api/packs'),probe('/api/public/maintenance')]);
-  if(!Array.isArray(cards)||cards.length!==80)throw new Error(`Catalogo incompleto: ${cards?.length??0}/80`);
-  if(!Array.isArray(packs)||!['MEMORIES','MEDALS','RELICS'].every(code=>packs.some(p=>p.code===code&&p.enabled===true)))throw new Error('Pacchetti Base non ancora disponibili');
-  if(maintenance?.active!==false)throw new Error('Manutenzione attiva o stato non valido');
-  ready=true;console.log('READY: 228 FAQ, 80 carte, 3 pacchetti Base attivi. Inizio misurazioni.');break;
+  if(!Array.isArray(cards)||cards.length!==80)throw new Error(`Incomplete catalog: ${cards?.length??0}/80`);
+  if(!Array.isArray(packs)||!['MEMORIES','MEDALS','RELICS'].every(code=>packs.some(p=>p.code===code&&p.enabled===true)))throw new Error('Base packs are not available yet');
+  if(maintenance?.active!==false)throw new Error('Maintenance active or invalid state');
+  ready=true;console.log('READY: 228 FAQs, 80 cards, 3 active Base packs. Starting measurements.');break;
  }catch(e){lastReadiness=String(e.message||e);if(attempt===1||attempt%10===0)console.log(`WAIT READY: ${lastReadiness}`);}
  await delay(1000);
 }
-if(!ready)throw new Error(`Backend di collaudo non pronto entro 300 secondi: ${lastReadiness}`);
+if(!ready)throw new Error(`Test backend not ready within 300 seconds: ${lastReadiness}`);
 async function worker(stage,workerId,metrics){
  const jar=new Map();let csrf='';
  async function request(path,method='GET',body){

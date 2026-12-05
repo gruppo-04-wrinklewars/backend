@@ -11,6 +11,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/** Checks backoffice access for ordinary players and authorized staff roles. */
 class BackofficePrivacyTest {
  @Test void normalUserCannotAccessBackoffice(){
   SessionIdentityService identity=mock(SessionIdentityService.class);

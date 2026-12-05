@@ -6,6 +6,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Checks timestamp mapping for pending, running, completed and declined challenges, including name enrichment. */
 class ChallengeResponseTimestampTest {
     private final Instant created = Instant.parse("2026-12-01T10:00:00Z");
     private final Instant accepted = created.plusSeconds(60);

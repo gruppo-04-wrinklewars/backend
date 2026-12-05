@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/** Checks initial staff activation, role restrictions and revocation of sessions after password changes using synthetic fixtures. */
 class StaffOnboardingTest {
     UserAccountRepository users=mock(UserAccountRepository.class);
     RoleRepository roles=mock(RoleRepository.class);

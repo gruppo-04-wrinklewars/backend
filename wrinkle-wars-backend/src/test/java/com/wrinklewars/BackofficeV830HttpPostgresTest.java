@@ -21,6 +21,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.hamcrest.Matchers.*;
+/** Exercises authenticated HTTP requests, CSRF, filters, exports, maintenance, publication windows and dashboard statistics on PostgreSQL. */
 @SpringBootTest @ActiveProfiles("test") @Transactional
 @EnabledIfEnvironmentVariable(named="WW_BE32_DB_TEST",matches="true")
 class BackofficeV830HttpPostgresTest {

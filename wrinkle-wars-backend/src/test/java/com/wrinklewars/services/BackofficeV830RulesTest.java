@@ -5,6 +5,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
+/** Checks maintenance and publication window boundaries, write restrictions and CSV formula protection. */
 class BackofficeV830RulesTest {
  private final Instant start=Instant.parse("2026-01-01T10:00:00Z"),end=start.plusSeconds(60);
  @Test void maintenanceIsInclusiveAtStartAndExclusiveAtEnd(){assertFalse(MaintenanceService.active(start,end,start.minusNanos(1)));assertTrue(MaintenanceService.active(start,end,start));assertTrue(MaintenanceService.active(start,end,end.minusNanos(1)));assertFalse(MaintenanceService.active(start,end,end));assertFalse(MaintenanceService.active(null,null,start));}

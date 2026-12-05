@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Real PostgreSQL, rollback after each test; never enable on the game database. */
+/** Exercises role-scoped account, credit, pack, card and publication operations against PostgreSQL. Each test rolls back its changes. */
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="WW_BE32_DB_TEST", matches="true")

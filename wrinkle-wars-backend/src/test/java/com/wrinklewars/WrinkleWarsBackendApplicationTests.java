@@ -10,6 +10,7 @@ import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** Checks application context startup and database connectivity using the configured test data source. */
 @SpringBootTest
 @ActiveProfiles("test")
 class WrinkleWarsBackendApplicationTests {
