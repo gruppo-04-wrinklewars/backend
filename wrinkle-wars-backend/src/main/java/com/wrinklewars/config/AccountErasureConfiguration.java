@@ -11,6 +11,10 @@ import org.springframework.core.annotation.Order;
 /** Upgrade before staff bootstrap and scheduled gameplay initialization. */
 @Configuration
 public class AccountErasureConfiguration {
+    /**
+     * Runs the erasure schema upgrade and removes legacy deleted-account tombstones
+     * before the staff bootstrap runner executes.
+     */
     @Bean @Order(15)
     CommandLineRunner upgradeAccountErasure(AccountService accounts, UserAccountRepository users) {
         return args -> {

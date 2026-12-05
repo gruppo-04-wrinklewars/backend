@@ -47,6 +47,10 @@ public class StaffConfiguration {
         return embedded;
     }
 
+    /**
+     * Loads and validates bootstrap email and password settings for each staff role.
+     * Credentials are read from the configured source and passwords must not be logged.
+     */
     static List<StaffCredential> readCredentials() {
         Properties properties = new Properties();
         try (InputStream stream = openCredentials()) {
@@ -70,6 +74,11 @@ public class StaffConfiguration {
         return role.toLowerCase(Locale.ROOT) + "@staff.wrinklewars.local";
     }
 
+    /**
+     * Creates missing staff accounts with first-login setup required, or upgrades legacy
+     * bootstrap accounts. Preserves personalized credentials, authorized role changes
+     * and suppressed bootstrap roles. Passwords are stored only as encoded hashes.
+     */
     @Bean @Order(20)
     public CommandLineRunner initializeStaff(UserAccountRepository users, RoleRepository roles,
                                              PasswordEncoder encoder) {

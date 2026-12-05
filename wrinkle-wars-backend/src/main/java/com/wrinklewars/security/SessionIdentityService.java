@@ -43,6 +43,9 @@ public class SessionIdentityService {
         } catch (IllegalStateException ignored) { /* Session was invalidated concurrently. */ }
     }
 
+    /**
+     * Checks the online time window and confirms that the session still belongs to the same account.
+     */
     private boolean recentSession(String id, Seen seen, Instant now) {
         if (!now.isBefore(seen.at().plus(ONLINE_WINDOW))) return false;
         try {
@@ -68,6 +71,9 @@ public class SessionIdentityService {
         return online;
     }
 
+    /**
+     * Counts accounts with recent, valid authenticated activity.
+     */
     public int onlineCount() {
         Set<Integer> ids = new HashSet<>();
         Instant now = Instant.now();
@@ -75,21 +81,34 @@ public class SessionIdentityService {
         return onlinePlayerIds(repository.findAllById(ids)).size();
     }
 
+    /**
+     * Discards stale presence records without changing persistent account data.
+     */
     @Scheduled(fixedDelay = 60000)
     public void prunePresence() {
         Instant now = Instant.now();
         presence.forEach((id, seen) -> { if (!recentSession(id, seen, now)) presence.remove(id, seen); });
     }
     public static final String STAMP = KEY + ".stamp";
+    /**
+     * Derives a fingerprint from the password hash and role so changed credentials invalidate older sessions.
+     */
     public static String stamp(UserAccount user) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((user.getPasswordHash()+":"+user.getRoleId()).getBytes(StandardCharsets.UTF_8))); }
         catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
+    /**
+     * Rotates the session identifier and binds the current account identity and credential stamp.
+     */
     public static void bind(HttpServletRequest req, UserAccount user) {
         HttpSession session=req.getSession(true); req.changeSessionId();
         session.setAttribute(KEY,user.getId()); session.setAttribute(STAMP,stamp(user));
     }
     public SessionIdentityService(UserAccountRepository repository) { this.repository = repository; }
+    /**
+     * Reloads the authenticated account and rejects invalid or revoked sessions.
+     * Staff accounts awaiting first-login setup may access only the identity and activation endpoints.
+     */
     public UserAccount require(HttpServletRequest request) {
         Object value = request.getSession(false) == null ? null : request.getSession(false).getAttribute(KEY);
         if (!(value instanceof Integer id)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Accesso richiesto");

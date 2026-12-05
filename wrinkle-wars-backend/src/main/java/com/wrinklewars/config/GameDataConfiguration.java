@@ -14,6 +14,10 @@ import org.springframework.core.io.ClassPathResource;
 /** Idempotently initialize lookup rows and the 80 original card records. */
 @Configuration
 public class GameDataConfiguration {
+    /**
+     * Seeds missing roles, catalog lookups and pack definitions before later startup runners.
+     * Imports the original card CSV only when the card catalog is empty.
+     */
     @Bean
     @org.springframework.core.annotation.Order(10)
     CommandLineRunner initialize(RoleRepository roles, CardTypeRepository cardTypes,
