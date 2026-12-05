@@ -21,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
     "challengerId","opponentId","winnerId","previousOwnerId","newOwnerId");
  private static final Set<String> INDIRECT_REFERENCES=Set.of(
     "deckId","cardInstanceId","purchaseId","tradeId","challengeId","ticketId");
- private final Set<String> privateNames=Set.of("passwordHash","avatarData","avatarType","avatarUpdatedAt","staffSetupRequired","gameInitialized","bootstrapIdentity","erasedOpponentSlotKey");
+ private final Set<String> privateNames=Set.of("passwordHash","passwordResetTokenHash","passwordResetExpiresAt","avatarData","avatarType","avatarUpdatedAt","staffSetupRequired","gameInitialized","bootstrapIdentity","erasedOpponentSlotKey");
  private final Set<String> immutableTables=Set.of("users","cards","static_pages","backoffice_audit_logs","privacy_acceptances","consent_history","roles",
      "factions","faction_advantages","rarities","game_modes","card_types","consumable_categories",
      "card_packs","elder_pack_contents","consumable_pack_contents","transaction_types","consumable_cards",
