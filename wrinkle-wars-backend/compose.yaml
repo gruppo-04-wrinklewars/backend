@@ -1,3 +1,4 @@
+# Backend-only local stack. The database is reachable on the Compose network.
 services:
   db:
     image: postgres:17
@@ -15,6 +16,7 @@ services:
   backend:
     build: .
     volumes:
+      # Mount the private local fixture read-only; never bake it into the image.
       - type: bind
         source: ./STAFF-CREDENTIALS.txt
         target: /app/STAFF-CREDENTIALS.txt
