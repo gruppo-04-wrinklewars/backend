@@ -3,6 +3,7 @@ param()
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 function Run([string]$Command,[string[]]$Arguments) { & $Command @Arguments; if($LASTEXITCODE -ne 0){throw "$Command failed ($LASTEXITCODE)"} }
+# All services use unique names and a disposable Docker network.
 $app=$PSScriptRoot
 $suffix=[Guid]::NewGuid().ToString('N').Substring(0,10)
 $network="ww-v830-load-$suffix"

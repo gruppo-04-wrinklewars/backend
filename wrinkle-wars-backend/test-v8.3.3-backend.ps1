@@ -1,5 +1,8 @@
 ﻿[CmdletBinding()]
 param([string]$PreviousBackend = '')
+# Historical V8.3.3 runner: expects 121 tests including six private staff tests.
+# For the current 144-test versioned regression use docs/TESTING.md and CI.
+# Do not use this historical count as the final BE-80 acceptance criterion.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 function Run([string]$Command,[string[]]$Arguments) {

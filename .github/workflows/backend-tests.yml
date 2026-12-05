@@ -1,3 +1,4 @@
+# CI runs only the versioned suite against a disposable PostgreSQL service.
 name: Backend PostgreSQL tests
 on:
   pull_request:
