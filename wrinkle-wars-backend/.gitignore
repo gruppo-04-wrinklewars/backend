@@ -32,8 +32,7 @@ build/
 ### VS Code ###
 .vscode/
 
-# Keep local staff bootstrap secrets out of Git
-STAFF-CREDENTIALS.txt
+# The authorized demo bootstrap file is tracked for local delivery.
 
 # Local-only test containing original demo credentials
 StaffBootstrapCredentialsTest.java
