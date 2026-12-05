@@ -5,7 +5,7 @@ Java 21 / Spring Boot 4.1.2 / PostgreSQL 17 backend. See the [integration reposi
 ## Local backend startup
 
 1. Start Docker Desktop (Linux containers).
-2. In `wrinkle-wars-backend`, copy `STAFF-CREDENTIALS.example.txt` to the local `STAFF-CREDENTIALS.txt` and fill in unique temporary passwords. An authorized original distribution may supply its local file for isolated testing only. Never publish that file or the local test containing passwords.
+2. The tracked `STAFF-CREDENTIALS.txt` contains the original demonstration bootstrap credentials for the authorized local distribution. No manual copy is required. Complete staff activation at first login. The example file remains available for custom local credentials; never commit deployment credentials or the private credential test.
 3. Run `docker compose up --build -d`.
 4. Check `docker compose ps` and `docker compose logs --tail=100 backend`.
 5. Swagger: http://localhost:8080/swagger-ui.html; OpenAPI: http://localhost:8080/v3/api-docs.
