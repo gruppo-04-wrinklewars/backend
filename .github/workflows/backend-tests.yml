@@ -51,7 +51,7 @@ jobs:
           -Dspring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
           -Dspring.jpa.hibernate.ddl-auto=update
           -Dspring.jpa.properties.hibernate.hbm2ddl.halt_on_error=true
-      - name: Verify all 115 versioned tests ran successfully
+      - name: Verify all 131 versioned tests ran successfully
         shell: bash
         run: |
           python3 - <<'PYTHON'
@@ -64,7 +64,7 @@ jobs:
               for key in totals:
                   totals[key] += int(suite.attrib.get(key, 0))
           print(totals)
-          assert totals == dict(tests=115, errors=0, failures=0, skipped=0), totals
+          assert totals == dict(tests=131, errors=0, failures=0, skipped=0), totals
           PYTHON
       - name: Remove synthetic fixture
         if: always()

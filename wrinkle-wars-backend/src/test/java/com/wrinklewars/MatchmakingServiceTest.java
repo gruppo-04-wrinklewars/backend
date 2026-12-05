@@ -31,7 +31,7 @@ class MatchmakingServiceTest {
     private void expect(int id, List<UserAccount> accounts, Set<Integer> online) {
         when(users.findAll()).thenReturn(accounts);
         when(identity.onlinePlayerIds(anyCollection())).thenReturn(online);
-        ChallengeResponse response = new ChallengeResponse(99L,1,id,42L,"BASE","PENDING",Instant.now().plusSeconds(3600),null,"sender","opponent");
+        ChallengeResponse response = new ChallengeResponse(99L,1,id,42L,"BASE","PENDING",Instant.now().plusSeconds(3600),null,"sender","opponent",Instant.now(),null);
         when(social.sendChallenge(1,id,42L)).thenReturn(response);
         assertSame(response,service.send(1,42L));
         assertEquals("PENDING",response.status());
