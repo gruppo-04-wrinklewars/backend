@@ -29,14 +29,15 @@ public class SocialService {
     private final CardTransferRepository transfers;
     private final GameService gameService;
     private final EntityManager em;
+    private final NotificationService notifications;
     public SocialService(UserAccountRepository users,DeckRepository decks,
         DeckCompositionRepository compositions,CardInstanceRepository instances,
         TradeRepository trades,ChallengeRepository challenges,OfferedTradeCardRepository offers,
         RequestedTradeCardRepository requests,AcceptedTradeCardRepository acceptedCards,
-        CardTransferRepository transfers,GameService gameService,EntityManager em) {
+        CardTransferRepository transfers,GameService gameService,EntityManager em,NotificationService notifications) {
         this.users=users;this.decks=decks;this.compositions=compositions;this.instances=instances;
         this.trades=trades;this.challenges=challenges;this.offers=offers;this.requests=requests;
-        this.acceptedCards=acceptedCards;this.transfers=transfers;this.gameService=gameService;this.em=em;
+        this.acceptedCards=acceptedCards;this.transfers=transfers;this.gameService=gameService;this.em=em;this.notifications=notifications;
     }
     public ChallengeResponse challengeResponse(Challenge challenge) {
         return ChallengeResponse.from(challenge,"PENDING".equals(challenge.getStatus())&&gameService.isRunning(challenge.getId())).withNames(playerName(challenge.getChallengerId()),playerName(challenge.getOpponentId()));
@@ -82,6 +83,7 @@ public class SocialService {
         if(!(boolean)gameService.validate(senderId,gameService.ids(deckId)).get("valid"))throw conflict("Mazzo non valido");
         Challenge s=challenges.save(new Challenge(senderId,recipientId,deckId,deck.getGameModeId(),Instant.now().plus(72,java.time.temporal.ChronoUnit.HOURS)));
         gameService.reserve(s,senderId,deckId);
+        notifications.challenge(NotificationType.CHALLENGE_RECEIVED,recipientId,senderId,s.getId());
         return challengeResponse(s);
     }
     /**
@@ -101,11 +103,14 @@ public class SocialService {
             throw conflict("Impossibile modificare la sfida #"+id+": stato attuale "+s.getStatus()+". Aggiorna l'elenco.");
         if(Instant.now().isAfter(s.getExpiresAt())) {
             s.setStatus("EXPIRED");challenges.saveAndFlush(s);gameService.release(s);
+            notifyChallengeExpiry(s);
             return ChallengeResponse.from(s);
         }
         s.setStatus(cancel?"CANCELLED":"DECLINED");
         challenges.saveAndFlush(s);
         gameService.release(s);
+        notifications.challenge(cancel?NotificationType.CHALLENGE_CANCELLED:NotificationType.CHALLENGE_DECLINED,
+            cancel?s.getOpponentId():s.getChallengerId(),userId,s.getId());
         return ChallengeResponse.from(s);
     }
     /**
@@ -134,7 +139,9 @@ public class SocialService {
         // from starting multiple battles for the same participant.
         assertNotFighting(userId);
         if(fighting(s.getChallengerId()))throw conflict("Lo sfidante sta gia combattendo");
-        return challengeResponse(gameService.startBattle(id,deckId,new java.security.SecureRandom().nextLong()));
+        Challenge started=gameService.startBattle(id,deckId,new java.security.SecureRandom().nextLong());
+        notifications.challenge(NotificationType.CHALLENGE_ACCEPTED,started.getChallengerId(),userId,id);
+        return challengeResponse(started);
     }
     private Map<Integer,Integer> reservedInDecks(Integer userId) {
         Map<Integer,Integer> max=new HashMap<>();
@@ -189,6 +196,7 @@ public class SocialService {
         Trade trade=trades.save(new Trade(senderId,recipientId,Instant.now().plus(72,java.time.temporal.ChronoUnit.HOURS)));
         offered.setStatus("LOCKED_TRADE");instances.save(offered);
         offers.save(new OfferedTradeCard(trade.getId(),offeredId));
+        notifications.trade(NotificationType.TRADE_RECEIVED,recipientId,senderId,trade.getId());
         return response(trade);
     }
     /** The recipient selects ONE card; ownership is not yet transferred. */
@@ -216,6 +224,7 @@ public class SocialService {
         AcceptedTradeCard counter=new AcceptedTradeCard();
         counter.setTradeId(id);counter.setCardInstanceId(ownCardId);
         acceptedCards.save(counter);
+        notifications.trade(NotificationType.TRADE_COUNTER_OFFERED,trade.getSenderId(),recipient,id);
         // The original V6 DB CHECK allows PENDING. Counterproposal is detected
         // from the presence of the linked card, without a schema migration.
         return response(trade);
@@ -244,6 +253,8 @@ public class SocialService {
         trade.setStatus(cancel?"CANCELLED":"DECLINED");
         trades.save(trade);
         releaseTrade(trade);
+        notifications.trade(cancel?NotificationType.TRADE_CANCELLED:NotificationType.TRADE_DECLINED,
+            sender?trade.getRecipientId():trade.getSenderId(),userId,id);
         return response(trade);
     }
     /** Transfer both cards only after final approval by the original sender. */
@@ -281,6 +292,8 @@ public class SocialService {
         trade.setAcceptedAt(Instant.now());
         trade.setCompletedAt(Instant.now());
         trades.save(trade);
+        notifications.trade(NotificationType.TRADE_ACCEPTED,trade.getRecipientId(),sender,id);
+        notifications.trade(NotificationType.TRADE_ACCEPTED,sender,trade.getRecipientId(),id);
         return response(trade);
     }
     private Trade lockedTrade(Long id) {
@@ -341,13 +354,15 @@ public class SocialService {
     public void cancelPendingForAccount(Integer userId) {
         for(Trade candidate:trades.findAll())if("PENDING".equals(candidate.getStatus()) && (userId.equals(candidate.getSenderId())||userId.equals(candidate.getRecipientId()))) {
             Trade t=lockedTrade(candidate.getId());
-            if("PENDING".equals(t.getStatus())){t.setStatus("CANCELLED");trades.save(t);releaseTrade(t);}
+            if("PENDING".equals(t.getStatus())){t.setStatus("CANCELLED");trades.save(t);releaseTrade(t);
+                notifications.trade(NotificationType.TRADE_CANCELLED,userId.equals(t.getSenderId())?t.getRecipientId():t.getSenderId(),userId,t.getId());}
         }
         for(Challenge candidate:challenges.findByChallengerIdOrOpponentIdOrderByCreatedAtDesc(userId,userId)) {
             if(!"PENDING".equals(candidate.getStatus()))continue;
             Challenge c=challenges.findForUpdate(candidate.getId()).orElseThrow();
             if("PENDING".equals(c.getStatus())&&!gameService.isRunning(c.getId())) {
                 c.setStatus("CANCELLED");challenges.saveAndFlush(c);gameService.release(c);
+                notifications.challenge(NotificationType.CHALLENGE_CANCELLED,userId.equals(c.getChallengerId())?c.getOpponentId():c.getChallengerId(),userId,c.getId());
             }
         }
     }
@@ -361,13 +376,20 @@ public class SocialService {
             Trade t=lockedTrade(candidate.getId());
             if("PENDING".equals(t.getStatus()) && !now.isBefore(t.getExpiresAt())) {
                 t.setStatus("EXPIRED");trades.save(t);releaseTrade(t);
+                notifications.trade(NotificationType.TRADE_EXPIRED,t.getSenderId(),null,t.getId());
+                notifications.trade(NotificationType.TRADE_EXPIRED,t.getRecipientId(),null,t.getId());
             }
         }
         for(Challenge candidate:challenges.findAll())if("PENDING".equals(candidate.getStatus())&&!gameService.isRunning(candidate.getId())&&!now.isBefore(candidate.getExpiresAt())) {
             Challenge s=challenges.findForUpdate(candidate.getId()).orElseThrow();
             if("PENDING".equals(s.getStatus())&&!gameService.isRunning(s.getId())&&!now.isBefore(s.getExpiresAt())) {
                 s.setStatus("EXPIRED");challenges.saveAndFlush(s);gameService.release(s);
+                notifyChallengeExpiry(s);
             }
         }
+    }
+    private void notifyChallengeExpiry(Challenge s) {
+        notifications.challenge(NotificationType.CHALLENGE_EXPIRED,s.getChallengerId(),null,s.getId());
+        notifications.challenge(NotificationType.CHALLENGE_EXPIRED,s.getOpponentId(),null,s.getId());
     }
 }

@@ -34,6 +34,7 @@ class ServizioSocialeTradesTest {
     @Mock CardTransferRepository transfers;
     @Mock GameService gameService;
     @Mock EntityManager em;
+    @Mock com.wrinklewars.services.NotificationService notifications;
     @InjectMocks SocialService service;
 
     private Trade trade() {
