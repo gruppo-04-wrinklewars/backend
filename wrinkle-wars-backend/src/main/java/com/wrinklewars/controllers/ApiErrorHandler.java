@@ -33,7 +33,7 @@ public class ApiErrorHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Operazione incompatibile con i vincoli dei dati"));
     }
     @ExceptionHandler({OptimisticLockingFailureException.class,PessimisticLockingFailureException.class})
-    public ResponseEntity<ProblemDetail> conflitto(Exception ex) {
+    public ResponseEntity<ProblemDetail> conflict(Exception ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "Questa operazione è stata aggiornata da un'altra richiesta. Ricarica l'elenco e riprova."));
     }

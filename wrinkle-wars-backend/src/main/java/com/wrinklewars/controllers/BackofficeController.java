@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Exposes administrative operations and delegates authorization, validation and auditing to the backoffice services.
+ */
 @RestController @RequestMapping("/api/backoffice")
 public class BackofficeController {
  private final BackofficeAuthorizationService access;

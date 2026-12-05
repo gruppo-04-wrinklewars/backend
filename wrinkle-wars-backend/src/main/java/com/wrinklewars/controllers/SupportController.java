@@ -9,6 +9,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.*;
 import java.util.*;
 
+/**
+ * Handles player support requests and their replies.
+ */
 @RestController @RequestMapping("/api/support/messages")
 public class SupportController {
     private final SessionIdentityService identity;
