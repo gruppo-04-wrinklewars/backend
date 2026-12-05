@@ -1,27 +1,36 @@
 # Wrinkle Wars - Backend
 
-Backend Java 21 / Spring Boot 4.1.2 / PostgreSQL 17. La guida completa di installazione e distribuzione si trova nella [repository di integrazione](https://github.com/gruppo-04-wrinklewars/wrinkle-wars#readme). Il frontend React e pubblicato nella [repository frontend](https://github.com/gruppo-04-wrinklewars/frontend).
+Java 21 / Spring Boot 4.1.2 / PostgreSQL 17 backend. See the [integration repository](https://github.com/gruppo-04-wrinklewars/wrinkle-wars#readme) for full installation and deployment instructions. The React frontend is published in the [frontend repository](https://github.com/gruppo-04-wrinklewars/frontend).
 
-## Avvio locale del solo backend
+## Local backend startup
 
-1. Avviare Docker Desktop (container Linux).
-2. Dalla directory `wrinkle-wars-backend`, creare il file locale `STAFF-CREDENTIALS.txt` copiando `STAFF-CREDENTIALS.example.txt` e compilando i valori con password temporanee uniche. Se si possiede la distribuzione originale autorizzata, si puo usare il suo file locale esclusivamente per il collaudo isolato. Non pubblicare il file o il test locale che contiene password.
-3. Eseguire `docker compose up --build -d`.
-4. Verificare `docker compose ps` e `docker compose logs --tail=100 backend`.
+1. Start Docker Desktop (Linux containers).
+2. In `wrinkle-wars-backend`, copy `STAFF-CREDENTIALS.example.txt` to the local `STAFF-CREDENTIALS.txt` and fill in unique temporary passwords. An authorized original distribution may supply its local file for isolated testing only. Never publish that file or the local test containing passwords.
+3. Run `docker compose up --build -d`.
+4. Check `docker compose ps` and `docker compose logs --tail=100 backend`.
 5. Swagger: http://localhost:8080/swagger-ui.html; OpenAPI: http://localhost:8080/v3/api-docs.
 
-Il Compose di questa repository avvia solo backend e PostgreSQL. Monta il file staff in sola lettura; non incorpora password nell'immagine. `docker compose down` conserva i dati; `down -v` li elimina. Non usare il Compose locale in produzione.
+This repository's Compose stack starts only the backend and PostgreSQL. It mounts the staff file read-only; passwords are not baked into the image. `docker compose down` preserves data; `down -v` deletes it. Do not use local Compose in production.
 
-## Collaudo JUnit
+## JUnit regression
 
-Usare Java 21/Maven oppure l'immagine Maven 3.9 con Java 21. Predisporre il file staff locale, un database PostgreSQL 17 NUOVO e sacrificabile e impostare le variabili WW_ERASURE_DB_TEST=true e WW_BE32_DB_TEST=true per eseguire anche cancellazione account, concorrenza e i test aggiunti durante l'integrazione. Sovrascrivere URL, utente, password e dialect del profilo test tramite proprieta JVM. Non usare il database del gioco. Il test originale StaffBootstrapCredentialsTest contiene password dimostrative e si esegue solo localmente dalla distribuzione autorizzata. Consultare i report target/surefire-reports e verificare che non vi siano test saltati, errori o fallimenti.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 144 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
-## Documentazione
+## JavaDoc
 
-- [Architettura](docs/ARCHITECTURE.md)
-- [Regolamento](docs/RULEBOOK.md)
-- [Changelog V8.2.0](docs/CHANGELOG-V8.2.0.md)
-- [Configurazione locale](docs/CONFIGURAZIONE-LOCALE.md)
-- [Reset database](docs/DATABASE_RESET.md) - operazione distruttiva, solo su esplicita scelta e dopo backup.
+With Docker Desktop running, execute `powershell -ExecutionPolicy Bypass -File .\generate-javadoc.ps1` from this directory. The script uses Maven and Java 21 to produce English UTF-8 HTML, checks the index, representative class links and search assets, and records the Maven log. Open `target/javadoc/index.html` after successful generation. Generated output stays local and is not committed; include it in the final authorized ZIP if required. See [JAVADOC.md](docs/JAVADOC.md).
 
-I documenti storici originali descrivono anche la precedente struttura monorepo con frontend interno. Per i percorsi attuali seguire questa guida e il README della repository di integrazione. Nessuna modifica alle regole di gioco o nuova migrazione dello schema.
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Rulebook (Italian player-facing content)](docs/RULEBOOK.md)
+- [Historical V8.2.0 changelog](docs/CHANGELOG-V8.2.0.md)
+- [Historical V8.3.3 backend validation](docs/COLLAUDO-V8.3.3-BACKEND.md)
+- [Local configuration](docs/CONFIGURAZIONE-LOCALE.md)
+- [Database reset](docs/DATABASE_RESET.md) - destructive; only by explicit choice after backup.
+- [Testing and regression](docs/TESTING.md)
+- [Development tooling and CI](docs/TOOLING.md)
+- [Password recovery](docs/PASSWORD-RESET.md)
+- [Persistent notifications](docs/NOTIFICATIONS.md)
+
+Historical documents also describe the previous monorepo with a nested frontend. Follow this guide and the integration repository README for current paths. BE-81 adds two nullable user columns for password recovery; BE-83 adds the notifications table. Test the schema upgrade on an isolated copy before deployment. The final frontend and load regression remain deferred to BE-80.

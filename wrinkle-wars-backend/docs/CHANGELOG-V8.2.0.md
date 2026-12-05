@@ -1,25 +1,27 @@
-# Wrinkle Wars V8.2.0 — Manutenzione e backoffice
+# Wrinkle Wars V8.2.0 — Maintenance and backoffice
 
-Base: V8.1.1 con cancellazione fisica degli account. Il motore, il rulebook, il catalogo CSV, le entità JPA e le regole di gioco non sono stati modificati. Nessuna nuova funzionalità per i giocatori, nessuna nuova migrazione SQL/Flyway, nessun nuovo recupero battaglie, rate limiting o recupero password. La logica di cancellazione V8.1.1 e il suo upgrade preesistente sono conservati. Nessun reset richiesto dalla V8.2.0; eseguire comunque un backup prima dell'avvio su dati esistenti.
+Base: V8.1.1 with physical account erasure. The engine, rulebook, CSV catalog, JPA entities and game rules have not changed. No new player features, SQL/Flyway migration, battle recovery, rate limiting or password recovery. The V8.1.1 erasure logic and existing upgrade are retained. V8.2.0 requires no reset; nevertheless back up existing data before startup.
 
-## Interventi
+This is a historical V8.2.0 changelog, not the current installation guide or current feature list. See the backend README for the current repository layout.
 
-- Test di concorrenza PostgreSQL: acquisto con saldo sufficiente per un solo pacchetto, doppia apertura della stessa bustina, accredito giornaliero da due login concorrenti. Tre nuovi test reali su transazioni indipendenti, oltre ai test già presenti.
-- Cancellazione account: esteso il test JUnit preesistente con controlli su ticket, risposte, audit diretto/indiretto e riferimenti storici. Nessuna modifica al servizio di cancellazione.
-- API: errori ProblemDetail per dati non validi, conflitti di integrità e di locking, CSRF e alcuni ID non trovati. I payload di successo preesistenti restano compatibili. Non tutti gli errori possibili sono stati provati con richieste HTTP reali.
-- CRUD: campi economici, timestamp operativi e tipo carta protetti; modifica email/nickname attraverso AccountService; tabelle di consensi, ticket, risposte e statistiche delle carte protette da modifica generica. Il catalogo testuale resta modificabile, ma la creazione/eliminazione di modelli e la modifica di statistiche anziani sono riservate a procedure dedicate, non al CRUD generico. I ticket si gestiscono dall'apposita sezione. Conservata la gerarchia OWNER/ADMIN/DEVELOPER.
-- Sessioni: rotazione ID dopo login, onboarding e cambio password; controllo della corrispondenza password/ruolo a ogni accesso autenticato; timeout inattività 30 minuti; revoca quando l'account è assente, disattivato o le credenziali/il ruolo non corrispondono più. Sessioni già aperte prima dell'aggiornamento richiedono un nuovo login. In caso di disattivazione e successiva riattivazione senza una richiesta nel mezzo, non è garantita la revoca della vecchia sessione. Nessuna persistenza delle sessioni dopo riavvio.
-- Cookie: HttpOnly, SameSite=Lax e tracciamento solo cookie; flag Secure disponibile nel profilo HTTPS. Non imposto su HTTP locale, che deve restare utilizzabile. Non è incluso un certificato o un proxy TLS. La configurazione Docker è esclusivamente locale, non per Internet.
-- Swagger/OpenAPI: mantenuta la dipendenza esistente, descritti login/sessione/CSRF, nuove API amministrative documentabili da Swagger.
-- Paginazione amministrativa: utenti, storico, collezioni e altre tabelle via `/api/backoffice/data/{table}?page=0&size=30`; ticket e audit via nuovi endpoint con `items`, `page`, `size`, `total`, `totalPages`. Dimensione 1–100. I payload legacy delle liste giocatore non vengono modificati, né tutte le query del gioco sono state ripaginate.
-- Dashboard amministrativa: conteggi di account, copie possedute, acquisti, sfide, scambi, ticket e audit; nessuna nuova statistica giocatore.
-- Audit: filtri combinabili per operatore, operazione, tabella, record e intervallo temporale; esportazione CSV degli stessi filtri con escaping e protezione da formule foglio elettronico; limite esplicito 10.000 righe, restringere i filtri per esportazioni più grandi. Ordinamento stabile data/ID.
-- Pulizia mirata: separato servizio di query amministrative, rimossi alcuni import inutilizzati e la dipendenza Flyway test non utilizzata; nessuna riscrittura generale del progetto.
-- Docker: due Dockerfile, Compose, Nginx e profilo Spring `docker`, servizi esposti soltanto su localhost. Le credenziali fisse del DB sono interne a Compose; nessun nuovo file `.env` o variabile da impostare da parte dell'utente. La configurazione esterna già presente nel progetto è preservata.
+## Changes
 
-## Avvio con Docker Desktop
+- PostgreSQL concurrency testing: purchase with a balance sufficient for just one pack, duplicate opening of the same pack and daily credit from two concurrent logins. Three new real tests on independent transactions, in addition to existing tests.
+- Account erasure: the existing JUnit test now checks tickets, replies, direct/indirect audit records and historical references. No changes to the erasure service.
+- API: ProblemDetail errors for invalid data, integrity and locking conflicts, CSRF and certain missing IDs. Existing success payloads remain compatible. Not all possible errors were tested with real HTTP requests.
+- CRUD: economic fields, operational timestamps and card type are protected; email/nickname changes go through AccountService; consent, ticket, reply and card statistics tables are protected from generic writes. Textual catalog content remains editable, but creating/deleting models and modifying elder statistics require dedicated procedures, not generic CRUD. Tickets are managed in their dedicated section. OWNER/ADMIN/DEVELOPER hierarchy retained.
+- Sessions: rotate ID after login, onboarding and password changes; verify password/role match on each authenticated access; 30-minute inactivity timeout; revoke sessions when the account is missing, inactive or its credentials/role no longer match. Sessions opened before the upgrade require a new login. If an account is deactivated and reactivated without an intervening request, revocation of the old session is not guaranteed. Sessions do not survive restart.
+- Cookies: HttpOnly, SameSite=Lax and cookie-only tracking; Secure flag available in the HTTPS profile. Not forced on local HTTP, which must remain usable. No certificate or TLS proxy is included. Docker configuration is local only, not for internet deployment.
+- Swagger/OpenAPI: existing dependency retained; login/session/CSRF described; new administrative APIs can be documented by Swagger.
+- Administrative pagination: users, history, collections and other tables via `/api/backoffice/data/{table}?page=0&size=30`; tickets and audit through new endpoints with `items`, `page`, `size`, `total`, `totalPages`. Size 1–100. Legacy player list payloads remain unchanged; not every game query has been paginated.
+- Administrative dashboard: counts for accounts, owned copies, purchases, challenges, trades, tickets and audit; no new player statistics.
+- Audit: combinable actor, operation, table, record and date-range filters; CSV export of the same filters with escaping and spreadsheet formula protection; explicit limit of 10,000 rows, narrow filters for larger exports. Stable date/ID ordering.
+- Targeted cleanup: separate administrative query service, remove some unused imports and unused test Flyway dependency; no general rewrite.
+- Docker: two Dockerfiles, Compose, Nginx and Spring `docker` profile; services exposed only on localhost. Fixed DB credentials are internal to Compose; no new `.env` or variables for the user to set. Existing external configuration is preserved.
 
-Aprire Docker Desktop e un terminale nella cartella `wrinkle-wars-backend`.
+## Startup with Docker Desktop
+
+Open Docker Desktop and a terminal in `wrinkle-wars-backend`.
 
 ```powershell
 docker compose up --build -d
@@ -27,15 +29,15 @@ docker compose ps
 docker compose logs -f backend
 ```
 
-- Gioco: http://localhost:5173
+- Game: http://localhost:5173
 - Swagger: http://localhost:8080/swagger-ui.html
 - API: http://localhost:8080/api
 
-`docker compose down` ferma i servizi conservando il volume. Non eseguire `docker compose down -v` se si vogliono conservare i dati. Il database Compose non importa automaticamente quello PostgreSQL esistente sul computer: parte da un proprio volume. Non usare contemporaneamente servizi locali sulle porte 5173 e 8080.
+`docker compose down` stops services while retaining the volume. Do not run `docker compose down -v` if data must be retained. The Compose database does not automatically import the existing PostgreSQL database on the computer: it uses its own volume. Do not run local services on ports 5173 and 8080 simultaneously.
 
-## Verifica locale (Windows)
+## Local verification (Windows)
 
-Avviare un database PostgreSQL come indicato nel README originale per lo sviluppo senza Docker.
+Start PostgreSQL as described in the original README for development without Docker.
 
 ```powershell
 .\mvnw.cmd clean test
@@ -44,7 +46,7 @@ npm ci
 npm run build
 ```
 
-Per i test di integrazione, usare un database PostgreSQL **separato e sacrificabile**, ad esempio `wrinklewars_erasure_test`. Si riutilizza il flag di test già presente nella versione 8.1.1, senza introdurre nuove variabili applicative:
+For integration tests, use a **separate disposable** PostgreSQL database, for example `wrinklewars_erasure_test`. Reuse the test flag from V8.1.1 without introducing application variables:
 
 ```powershell
 $env:DB_URL="jdbc:postgresql://localhost:5432/wrinklewars_erasure_test"
@@ -58,15 +60,15 @@ Remove-Item Env:DB_USERNAME
 Remove-Item Env:DB_PASSWORD
 ```
 
-Adeguare le credenziali al database di test già creato. Non usare il database di gioco. Verificare anche in browser dashboard, CRUD, accesso ai percorsi staff, filtri e CSV, logout, password, sessioni, acquisti e scambi. I test reali di concorrenza degli scambi e delle battaglie non sono stati aggiunti in questa revisione; restano da eseguire/verificare quelli esistenti e le prove multiutente.
+Adjust credentials to the test database already created. Do not use the game database. Also verify the dashboard, CRUD, staff routes, filters and CSV, logout, passwords, sessions, purchases and trades in the browser. Actual concurrency tests for trades and battles were not added in this revision; existing tests and multi-user scenarios still require execution and verification.
 
-## Esito verifiche nell'ambiente di consegna
+## Verification results in the delivery environment
 
-- Java 21, parsing sintattico con il compilatore (senza dipendenze): 138 sorgenti, 0 errori sintattici.
-- Parsing TypeScript dei file JS/JSX: 30 sorgenti, 0 errori sintattici.
-- POM XML, Compose YAML e package-lock JSON: parsing riuscito.
-- Maven: wrapper non ha potuto scaricare la distribuzione; build e test JUnit NON eseguiti.
-- npm: cache incompleta; installazione online non completata; build Vite NON eseguita.
-- Docker/PostgreSQL: non disponibili nell'ambiente; immagini, avvio, integrazione e persistenza non verificati.
+- Java 21 compiler syntax parsing (without dependencies): 138 sources, zero syntax errors.
+- TypeScript parsing of JS/JSX: 30 sources, zero syntax errors.
+- POM XML, Compose YAML and package-lock JSON parsed successfully.
+- Maven: the wrapper could not download its distribution; build and JUnit tests were NOT run.
+- npm: incomplete cache; online installation did not complete; Vite build was NOT run.
+- Docker/PostgreSQL: unavailable; images, startup, integration and persistence were not verified.
 
-Il parsing non equivale a compilazione, type checking, test o avvio del progetto. Versione candidata da verificare in locale, non release certificata.
+Parsing is not compilation, type checking, testing or application startup. This is a local test candidate, not a certified release.
