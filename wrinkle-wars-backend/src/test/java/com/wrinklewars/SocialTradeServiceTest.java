@@ -20,8 +20,9 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 
+/** Checks the one-card-for-one-card negotiation, final approval, ownership transfer, rejection, cancellation and expiration. */
 @ExtendWith(MockitoExtension.class)
-class ServizioSocialeTradesTest {
+class SocialTradeServiceTest {
     @Mock UserAccountRepository users;
     @Mock DeckRepository decks;
     @Mock DeckCompositionRepository compositions;

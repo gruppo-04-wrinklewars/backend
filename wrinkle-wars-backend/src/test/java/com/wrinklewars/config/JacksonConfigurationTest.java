@@ -6,6 +6,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/** Checks JSON serialization and deserialization with the configured message converter. */
 class JacksonConfigurationTest {
 
     @Test

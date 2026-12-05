@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/** Checks role hierarchy and linked-record scope, including rejection of password edits. */
 class BackofficeRolePermissionTest {
  private final EntityManager em=mock(EntityManager.class);
  private final BackofficeArchiveService archive=new BackofficeArchiveService(

@@ -21,6 +21,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/** Checks creation and acceptance timestamps in challenge list and detail responses without changing the persisted challenge status. */
 @SpringBootTest @ActiveProfiles("test") @Transactional
 @EnabledIfEnvironmentVariable(named="WW_BE32_DB_TEST",matches="true")
 class ChallengeResponseHttpPostgresTest {

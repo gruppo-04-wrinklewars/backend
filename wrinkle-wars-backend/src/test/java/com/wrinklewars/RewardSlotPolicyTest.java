@@ -5,6 +5,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Checks daily reward slots based on distinct opponents rather than repeated matches or results. */
 class RewardSlotPolicyTest {
     @Test void repeatedOpponentConsumesOneSlot() {
         assertEquals(1,RewardSlotPolicy.usedSlots(List.of(10,10,10)));

@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Checks protected fields, page bounds and safe CSV escaping. */
 class BackofficeSafetyTest {
     @Test void economicFieldsAreNotEditable() {
         for(String field:java.util.List.of("creditBalance","dailyStreak","lastLoginAt","createdAt","updatedAt","deletedAt","deactivatedAt"))

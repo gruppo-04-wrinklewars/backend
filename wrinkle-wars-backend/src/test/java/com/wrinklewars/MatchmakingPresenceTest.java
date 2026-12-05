@@ -11,6 +11,7 @@ import org.springframework.mock.web.MockHttpSession;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
+/** Checks online presence across authenticated sessions, logout and credential changes. */
 class MatchmakingPresenceTest {
     private final SessionIdentityService identity = new SessionIdentityService(mock(UserAccountRepository.class));
 

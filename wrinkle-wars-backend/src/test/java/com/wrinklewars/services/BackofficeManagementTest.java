@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+/** Checks staff hierarchy, self-benefit rules, input validation and rejection of generic writes before persistence. */
 class BackofficeManagementTest {
  @Test void ownerMayManageAdminDeveloperAndUserButNeverOwner(){for(int r=0;r<3;r++)assertTrue(BackofficeManagementService.mayManage(3,r,false,true));assertFalse(BackofficeManagementService.mayManage(3,3,false,true));assertFalse(BackofficeManagementService.mayManage(3,0,true,true));}
  @Test void adminMayManageDeveloperAndUserButNotPeersOrOwner(){assertTrue(BackofficeManagementService.mayManage(2,1,false,true));assertTrue(BackofficeManagementService.mayManage(2,0,false,true));assertFalse(BackofficeManagementService.mayManage(2,2,false,true));assertFalse(BackofficeManagementService.mayManage(2,3,false,true));}

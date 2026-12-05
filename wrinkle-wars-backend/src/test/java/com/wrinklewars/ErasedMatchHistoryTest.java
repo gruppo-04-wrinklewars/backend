@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Checks surviving match results and daily reward slots after an opponent account is erased. */
 class ErasedMatchHistoryTest {
     private Challenge match(Integer first,Integer second,Integer winner,boolean erasedWinner,String slotKey) throws Exception {
         Challenge c=new Challenge(first,second,null,1,Instant.now().plusSeconds(72*3600));

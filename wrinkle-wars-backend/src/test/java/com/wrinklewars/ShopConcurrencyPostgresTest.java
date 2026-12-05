@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Real independent transactions, never run against a database containing real users. */
+/** Exercises real concurrent purchases, pack opening, daily logins and staff benefits using independent PostgreSQL transactions. */
 @SpringBootTest
 @EnabledIfEnvironmentVariable(named="WW_ERASURE_DB_TEST",matches="true")
 class ShopConcurrencyPostgresTest {

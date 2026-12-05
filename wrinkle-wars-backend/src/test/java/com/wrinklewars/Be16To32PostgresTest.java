@@ -17,7 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Integration checks on an isolated disposable PostgreSQL DB, never a live game DB. */
+/** Exercises registration, deck ownership, pack opening, purchases, rewards and social flows on isolated PostgreSQL, including concurrent requests. */
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="WW_BE32_DB_TEST", matches="true")
