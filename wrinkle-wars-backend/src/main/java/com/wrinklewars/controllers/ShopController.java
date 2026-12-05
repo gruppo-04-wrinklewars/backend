@@ -9,6 +9,9 @@ import java.util.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
 
+/**
+ * Exposes pack purchase, pack inventory, opening and card collection operations.
+ */
 @RestController
 @RequestMapping("/api")
 public class ShopController {

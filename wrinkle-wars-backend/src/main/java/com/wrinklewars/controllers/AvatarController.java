@@ -14,6 +14,9 @@ import java.io.*;
 import java.time.Instant;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Handles profile avatar retrieval, validated upload and removal.
+ */
 @RestController @RequestMapping("/api/profile/avatar")
 public class AvatarController {
     private final SessionIdentityService identity;

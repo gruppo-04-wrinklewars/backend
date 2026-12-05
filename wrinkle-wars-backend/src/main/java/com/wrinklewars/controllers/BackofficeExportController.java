@@ -6,6 +6,9 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+/**
+ * Exposes authorized CSV export of filtered backoffice records.
+ */
 @RestController @RequestMapping("/api/backoffice/export")
 public class BackofficeExportController {
     private final BackofficeAuthorizationService access;private final BackofficeArchiveService archive;private final BackofficeStatisticsService statistics;private final AuditTrailService audit;

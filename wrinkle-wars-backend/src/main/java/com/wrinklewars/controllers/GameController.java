@@ -9,6 +9,9 @@ import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Exposes card catalog, game rules, deck management and match history endpoints.
+ */
 @RestController
 @RequestMapping("/api")
 public class GameController {

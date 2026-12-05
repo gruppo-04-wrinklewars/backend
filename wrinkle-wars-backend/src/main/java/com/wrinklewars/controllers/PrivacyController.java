@@ -7,6 +7,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
+/**
+ * Exposes cookie preferences and consent history for the authenticated account.
+ */
 @RestController @RequestMapping("/api/privacy")
 public class PrivacyController {
     private final SessionIdentityService identity;

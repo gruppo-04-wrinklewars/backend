@@ -2,6 +2,9 @@ package com.wrinklewars.controllers;
 import com.wrinklewars.repositories.StaticPageRepository;
 import java.util.*;
 import org.springframework.web.bind.annotation.*;
+/**
+ * Exposes currently available public content, including FAQs and scheduled announcements.
+ */
 @RestController @RequestMapping("/api/public")
 public class PublicContentController {
  private final StaticPageRepository pages;
