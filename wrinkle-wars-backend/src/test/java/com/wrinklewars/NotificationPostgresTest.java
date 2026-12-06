@@ -146,19 +146,21 @@ class NotificationPostgresTest {
         assertEquals(1,count(x.getId(),NotificationType.BATTLE_COMPLETED,c.getId(),null));
         assertEquals(1,count(y.getId(),NotificationType.BATTLE_COMPLETED,c.getId(),null));
     }
-    @Test void tradeReceiptCounterOfferAndAcceptanceKeepOneForOneRules() {
+    @Test void tradeReceiptAndRecipientAcceptanceKeepOneForOneRules() {
         var a=player();var b=player();long first=spare(a),second=spare(b);
-        long id=social.sendTrade(a.getId(),b.getId(),first).id();one(b.getId(),NotificationType.TRADE_RECEIVED,null,id);
-        social.counterTrade(b.getId(),id,second);one(a.getId(),NotificationType.TRADE_COUNTER_OFFERED,null,id);
-        social.acceptTrade(a.getId(),id);
+        int model=cards.findById(second).orElseThrow().getCardId();
+        long id=social.sendTrade(a.getId(),b.getId(),first,model).id();one(b.getId(),NotificationType.TRADE_RECEIVED,null,id);
+        assertEquals("AVAILABLE",cards.findById(second).orElseThrow().getStatus());
+        social.acceptTrade(b.getId(),id);
+        assertEquals(0,count(a.getId(),NotificationType.TRADE_COUNTER_OFFERED,null,id));
         one(a.getId(),NotificationType.TRADE_ACCEPTED,null,id);one(b.getId(),NotificationType.TRADE_ACCEPTED,null,id);
         assertEquals(b.getId(),cards.findById(first).orElseThrow().getUserId());assertEquals(a.getId(),cards.findById(second).orElseThrow().getUserId());
     }
     @Test void tradeRejectionCancellationAndExpiryNotifyWithoutDuplicates() {
-        var a=player();var b=player();long spare=spare(a);
-        long declined=social.sendTrade(a.getId(),b.getId(),spare).id();social.rejectTrade(b.getId(),declined,false);social.rejectTrade(b.getId(),declined,false);
+        var a=player();var b=player();long spare=spare(a);int model=cards.findById(spare(b)).orElseThrow().getCardId();
+        long declined=social.sendTrade(a.getId(),b.getId(),spare,model).id();social.rejectTrade(b.getId(),declined,false);social.rejectTrade(b.getId(),declined,false);
         assertEquals(1,count(a.getId(),NotificationType.TRADE_DECLINED,null,declined));
-        long cancelled=social.sendTrade(a.getId(),b.getId(),spare).id();social.rejectTrade(a.getId(),cancelled,true);one(b.getId(),NotificationType.TRADE_CANCELLED,null,cancelled);
+        long cancelled=social.sendTrade(a.getId(),b.getId(),spare,model).id();social.rejectTrade(a.getId(),cancelled,true);one(b.getId(),NotificationType.TRADE_CANCELLED,null,cancelled);
         var expired=new Trade(a.getId(),b.getId(),Instant.now().plusSeconds(10));expired.setCreatedAt(Instant.now().minusSeconds(120));expired.setExpiresAt(Instant.now().minusSeconds(60));trades.saveAndFlush(expired);
         social.expire();social.expire();assertEquals(1,count(a.getId(),NotificationType.TRADE_EXPIRED,null,expired.getId()));assertEquals(1,count(b.getId(),NotificationType.TRADE_EXPIRED,null,expired.getId()));
     }
