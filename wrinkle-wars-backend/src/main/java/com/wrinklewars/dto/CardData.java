@@ -1,4 +1,10 @@
 package com.wrinklewars.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 /** The identifier references the global catalog, including consumables. */
-public record CardData(Integer id,String name,String nickname,String type,String faction,
-    String rarity,Integer atk,Integer hp,Integer weight,String note,String effect,String category,String imageUrl,boolean active,String description) {}
+public record CardData(Integer id,String name,@Schema(nullable=true) String nickname,@Schema(allowableValues={"ELDER","CONSUMABLE"}) String type,
+    @Schema(nullable=true,allowableValues={"WISE","GRUMBLERS","NOSTALGIC","FORGETFUL"}) String faction,
+    @Schema(nullable=true,allowableValues={"PORCELAIN","SILVER","GOLD","DIAMOND"}) String rarity,
+    @Schema(nullable=true) Integer atk,@Schema(nullable=true) Integer hp,@Schema(nullable=true) Integer weight,
+    @Schema(nullable=true) String note,@Schema(nullable=true) String effect,
+    @Schema(nullable=true,allowableValues={"Rimedi della nonna","Imprevisti","Cimeli di famiglia"}) String category,
+    @Schema(nullable=true) String imageUrl,boolean active,@Schema(nullable=true) String description) {}

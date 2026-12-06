@@ -1,11 +1,15 @@
 package com.wrinklewars.dto;
 import com.wrinklewars.entities.Challenge;
 import java.time.Instant;
+import io.swagger.v3.oas.annotations.media.Schema;
+import com.fasterxml.jackson.annotation.JsonFormat;
 /**
  * API representation of a challenge and its current status.
  */
-public record ChallengeResponse(Long id,Integer challengerId,Integer challengedId,Long deckId,
-    String mode,String status,Instant expiresAt,Instant completedAt,String challengerName,String opponentName,Instant createdAt,Instant acceptedAt) {
+public record ChallengeResponse(Long id,@Schema(nullable=true) Integer challengerId,@Schema(nullable=true) Integer challengedId,@Schema(nullable=true) Long deckId,
+    @Schema(allowableValues={"BASE","AILMENTS"}) String mode,
+    @Schema(allowableValues={"PENDING","IN_PROGRESS","ACCEPTED","DECLINED","CANCELLED","EXPIRED"},description="ACCEPTED represents a completed challenge; IN_PROGRESS is virtual") String status,
+    @JsonFormat(shape=JsonFormat.Shape.STRING) Instant expiresAt,@Schema(nullable=true) @JsonFormat(shape=JsonFormat.Shape.STRING) Instant completedAt,String challengerName,String opponentName,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,@Schema(nullable=true) @JsonFormat(shape=JsonFormat.Shape.STRING) Instant acceptedAt) {
     public ChallengeResponse withNames(String challenger,String opponent) {
         return new ChallengeResponse(id,challengerId,challengedId,deckId,mode,status,expiresAt,completedAt,challenger,opponent,createdAt,acceptedAt);
     }

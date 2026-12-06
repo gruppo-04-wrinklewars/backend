@@ -1,4 +1,5 @@
 package com.wrinklewars.controllers;
+import static com.wrinklewars.dto.PlayerApiContracts.*;
 import com.wrinklewars.security.*;
 import com.wrinklewars.dto.*;
 import com.wrinklewars.entities.UserAccount;
@@ -22,10 +23,10 @@ public class AuthenticationController {
      * Returns the session-backed CSRF token for subsequent protected requests.
      */
     @GetMapping("/csrf")
-    public java.util.Map<String,String> csrf(jakarta.servlet.http.HttpServletRequest request) {
+    public CsrfResponse csrf(jakarta.servlet.http.HttpServletRequest request) {
         org.springframework.security.web.csrf.CsrfToken token =
             (org.springframework.security.web.csrf.CsrfToken)request.getAttribute("_csrf");
-        return java.util.Map.of("token",token.getToken());
+        return new CsrfResponse(token.getToken());
     }
     /**
      * Registers a player and establishes the authenticated session.
@@ -47,9 +48,9 @@ public class AuthenticationController {
      * Completes required staff onboarding and refreshes the session identity.
      */
     @PostMapping("/staff/activate")
-    public AuthResponse activateStaff(@RequestBody java.util.Map<String,String> data,HttpServletRequest req) {
-        UserAccount updated=auth.activateStaff(sessionIdentity.require(req),data.get("name"),data.get("surname"),
-            data.get("email"),data.get("currentPassword"),data.get("newPassword"));
+    public AuthResponse activateStaff(@RequestBody StaffActivationRequest data,HttpServletRequest req) {
+        UserAccount updated=auth.activateStaff(sessionIdentity.require(req),data.name(),data.surname(),
+            data.email(),data.currentPassword(),data.newPassword());
         SessionIdentityService.bind(req,updated);
         sessionIdentity.recordPresence(req,updated);
         return AuthResponse.from(updated);

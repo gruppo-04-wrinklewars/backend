@@ -1,4 +1,5 @@
 package com.wrinklewars.controllers;
+import static com.wrinklewars.dto.PlayerApiContracts.*;
 import com.wrinklewars.security.*;
 import com.wrinklewars.dto.*;
 import com.wrinklewars.entities.*;
@@ -29,12 +30,12 @@ public class GameController {
             Map.of(Rarity.PORCELAIN,30,Rarity.SILVER,8,Rarity.GOLD,4,Rarity.DIAMOND,2),
             Map.of(Rarity.PORCELAIN,4,Rarity.SILVER,3,Rarity.GOLD,2,Rarity.DIAMOND,1));
     }
-    @GetMapping("/game-modes") public List<Map<String,Object>> modes() {
-        return List.of(Map.of("code","BASE","name","Rissa","enabled",true),
-            Map.of("code","AILMENTS","name","Acciacchi","enabled",false));
+    @GetMapping("/game-modes") public List<GameModeResponse> modes() {
+        return List.of(new GameModeResponse(GameMode.BASE,"Rissa",true),
+            new GameModeResponse(GameMode.AILMENTS,"Acciacchi",false));
     }
-    @PostMapping("/decks/validate") public Map<String,Object> validate(@RequestBody DeckRequest req,HttpServletRequest request) {
-        return game.validate(sessionIdentity.require(request).getId(),req.cardIds());
+    @PostMapping("/decks/validate") public DeckValidationResponse validate(@RequestBody DeckRequest req,HttpServletRequest request) {
+        return DeckValidationResponse.from(game.validate(sessionIdentity.require(request).getId(),req.cardIds()));
     }
     @GetMapping({"/decks","/my-decks"}) public List<DeckSummary> decks(HttpServletRequest request) {return game.list(sessionIdentity.require(request).getId());}
     @GetMapping("/decks/{id}") public DeckSummary deck(@PathVariable Long id,HttpServletRequest request) {return game.detail(sessionIdentity.require(request).getId(),id);}
@@ -45,15 +46,15 @@ public class GameController {
     @PutMapping("/decks/{id}") public DeckSummary update(@PathVariable Long id,@RequestBody DeckRequest req,HttpServletRequest request) {
         return game.save(sessionIdentity.require(request).getId(),id,req);
     }
-    @PatchMapping("/decks/{id}") public DeckSummary rename(@PathVariable Long id,@RequestBody Map<String,String> req,HttpServletRequest request) {
-        return game.rename(sessionIdentity.require(request).getId(),id,req.get("name"));
+    @PatchMapping("/decks/{id}") public DeckSummary rename(@PathVariable Long id,@RequestBody DeckRenameRequest req,HttpServletRequest request) {
+        return game.rename(sessionIdentity.require(request).getId(),id,req.name());
     }
     @DeleteMapping("/decks/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id,HttpServletRequest request){game.delete(sessionIdentity.require(request).getId(),id);}
-    @GetMapping({"/matches","/battles/history"}) public List<Map<String,Object>> matches(HttpServletRequest request) {
-        return game.matches(sessionIdentity.require(request).getId());
+    @GetMapping({"/matches","/battles/history"}) public List<MatchResponse> matches(HttpServletRequest request) {
+        return game.matches(sessionIdentity.require(request).getId()).stream().map(MatchResponse::from).toList();
     }
-    @GetMapping("/matches/{id}") public Map<String,Object> match(@PathVariable Long id,HttpServletRequest request) {
-        return game.match(sessionIdentity.require(request).getId(),challenges.findById(id).orElseThrow());
+    @GetMapping("/matches/{id}") public MatchResponse match(@PathVariable Long id,HttpServletRequest request) {
+        return MatchResponse.from(game.match(sessionIdentity.require(request).getId(),challenges.findById(id).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Partita non trovata"))));
     }
 }

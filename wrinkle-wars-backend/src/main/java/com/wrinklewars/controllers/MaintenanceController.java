@@ -1,4 +1,5 @@
 package com.wrinklewars.controllers;
+import static com.wrinklewars.dto.PlayerApiContracts.*;
 import com.wrinklewars.security.BackofficeAuthorizationService;
 import com.wrinklewars.services.MaintenanceService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,11 +21,11 @@ public class MaintenanceController {
     /**
      * Returns the current maintenance state without requiring authentication.
      */
-    @GetMapping("/api/public/maintenance") public Map<String,Object> publicStatus(){return service.status();}
+    @GetMapping("/api/public/maintenance") public MaintenanceResponse publicStatus(){return MaintenanceResponse.from(service.status());}
     /**
      * Schedules maintenance after checking the caller's administrative role.
      */
-    @PutMapping("/api/backoffice/maintenance") public Map<String,Object> schedule(@RequestBody Map<String,Object> data,HttpServletRequest req){return service.schedule(manager(req),data);}
+    @PutMapping("/api/backoffice/maintenance") public MaintenanceResponse schedule(@RequestBody MaintenanceScheduleRequest data,HttpServletRequest req){return MaintenanceResponse.from(service.schedule(manager(req),data.values()));}
     /**
      * Cancels maintenance after checking the caller's administrative role.
      */
