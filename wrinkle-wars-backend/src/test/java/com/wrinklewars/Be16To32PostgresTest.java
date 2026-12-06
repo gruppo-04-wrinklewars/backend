@@ -38,7 +38,7 @@ class Be16To32PostgresTest {
 
     private UserAccount register() {
         String key = "review_" + UUID.randomUUID().toString().replace("-", "");
-        return auth.register(key+"@example.org",key,"Test","Player","LocalTest123!",true,true,AuthService.PRIVACY_POLICY_VERSION);
+        return auth.register(key+"@example.org",key,"Test","Player","LocalTest123!");
     }
     private void status(HttpStatus expected, org.junit.jupiter.api.function.Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode());
@@ -55,7 +55,7 @@ class Be16To32PostgresTest {
         assertEquals(1, game.list(u.getId()).size());
         assertEquals(u.getId(), auth.authenticate(u.getEmail(), "LocalTest123!").getId());
         status(HttpStatus.UNAUTHORIZED, () -> auth.authenticate(u.getEmail(), "wrong-password"));
-        status(HttpStatus.CONFLICT, () -> auth.register(u.getEmail(),u.getUsername(),"Test","Player","LocalTest123!",true,true,AuthService.PRIVACY_POLICY_VERSION));
+        status(HttpStatus.CONFLICT, () -> auth.register(u.getEmail(),u.getUsername(),"Test","Player","LocalTest123!"));
     }
     @Test void deckRulesAndOwnership() {
         int a = register().getId(), b = register().getId();

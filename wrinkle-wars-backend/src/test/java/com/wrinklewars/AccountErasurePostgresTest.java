@@ -35,7 +35,7 @@ class AccountErasurePostgresTest {
 
     private UserAccount register() {
         String key="test_"+UUID.randomUUID().toString().replace("-","");
-        return auth.register(key+"@example.org",key,"Test","Player","TestPassword123!",true,true,AuthService.PRIVACY_POLICY_VERSION);
+        return auth.register(key+"@example.org",key,"Test","Player","TestPassword123!");
     }
     private Deck deck(UserAccount user){return decks.findByUserIdOrderByUpdatedAtDesc(user.getId()).getFirst();}
     private Long spare(UserAccount user) {
@@ -56,6 +56,9 @@ class AccountErasurePostgresTest {
     }
     @Test void erasesUserAndResourcesCancelsRequestsAndPreservesSurvivorHistory() {
         UserAccount survivor=register(),erased=register();int keep=survivor.getId(),remove=erased.getId();
+        em.persist(new PrivacyAcceptance(remove,"legacy-test-version"));
+        em.flush();
+        assertEquals(1,count("privacy_acceptances","user_id",remove));
         long first=completed(survivor,erased).getId(),second=completed(survivor,erased).getId();
         long pending=social.sendChallenge(keep,remove,deck(survivor).getId()).id();
         Long spareKeep=spare(survivor),spareErase=spare(erased);

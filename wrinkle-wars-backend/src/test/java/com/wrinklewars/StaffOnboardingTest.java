@@ -25,7 +25,7 @@ class StaffOnboardingTest {
             mock(PackPurchaseRepository.class),mock(ElderCardRepository.class),
             mock(CardInstanceRepository.class),mock(DeckRepository.class),
             mock(DeckCompositionRepository.class),mock(GameModeConfigurationRepository.class),
-            encoder,mock(EconomyService.class),mock(PrivacyAcceptanceRepository.class));
+            encoder,mock(EconomyService.class));
     }
     UserAccount pending(){
         UserAccount user=new UserAccount("staff_admin","admin@staff.wrinklewars.local","hash",2);

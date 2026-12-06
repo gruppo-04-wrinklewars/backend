@@ -53,7 +53,7 @@ jobs:
           -Dspring.jpa.hibernate.ddl-auto=update
           -Dspring.jpa.properties.hibernate.hbm2ddl.halt_on_error=true
           -Dww.notifications.scan-ms=3600000
-      - name: Verify all 144 versioned tests ran successfully
+      - name: Verify all 150 versioned tests ran successfully
         shell: bash
         run: |
           python3 - <<'PYTHON'
@@ -66,7 +66,10 @@ jobs:
               for key in totals:
                   totals[key] += int(suite.attrib.get(key, 0))
           print(totals)
-          assert totals == dict(tests=144, errors=0, failures=0, skipped=0), totals
+          assert totals == dict(tests=150, errors=0, failures=0, skipped=0), totals
+          registration_report = Path('target/surefire-reports/TEST-com.wrinklewars.RegistrationHttpPostgresTest.xml')
+          assert registration_report.is_file(), 'Registration integration suite missing'
+          assert int(ET.parse(registration_report).getroot().attrib['tests']) == 6
           notification_report = Path('target/surefire-reports/TEST-com.wrinklewars.NotificationPostgresTest.xml')
           assert notification_report.is_file(), 'Notification integration suite missing'
           notification_suite = ET.parse(notification_report).getroot()

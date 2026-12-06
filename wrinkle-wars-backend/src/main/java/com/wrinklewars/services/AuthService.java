@@ -16,9 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class AuthService {
-    public static final String PRIVACY_POLICY_VERSION="2026-11-24-v4";
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
-    private final PrivacyAcceptanceRepository privacyAcceptances;
     private final UserAccountRepository users;
     private final RoleRepository roles;
     private final CardPackRepository packs;
@@ -35,20 +33,17 @@ public class AuthService {
         ElderCardRepository elders,CardInstanceRepository instances,
         DeckRepository decks,DeckCompositionRepository compositions,
         GameModeConfigurationRepository gameModes,
-        PasswordEncoder encoder,EconomyService economyService, PrivacyAcceptanceRepository privacyAcceptances) {
+        PasswordEncoder encoder,EconomyService economyService) {
         this.users=users;this.roles=roles;this.packs=packs;
         this.purchases=purchases;this.elders=elders;this.instances=instances;
         this.decks=decks;this.compositions=compositions;this.gameModes=gameModes;
-        this.encoder=encoder;this.economyService=economyService;this.privacyAcceptances=privacyAcceptances;
+        this.encoder=encoder;this.economyService=economyService;
     }
     /**
-     * Validates policy acceptance and account data, creates the user and allocates starter resources in one transaction.
+     * Validates account data, creates the user and allocates starter resources in one transaction.
      */
     @Transactional
-    public UserAccount register(String email,String username,String name,String surname,String password,
-        boolean privacyRead,boolean dataProcessingAccepted,String policyVersion) {
-        if(!privacyRead||!dataProcessingAccepted||!PRIVACY_POLICY_VERSION.equals(policyVersion))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Leggi e accetta le informative aggiornate prima della registrazione");
+    public UserAccount register(String email,String username,String name,String surname,String password) {
         String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
         String nick=username==null?"":username.trim();
         if(!mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")||nick.length()<2||nick.length()>50||
@@ -60,7 +55,6 @@ public class AuthService {
         user.setName(name); user.setSurname(surname);
         user.setDailyStreak(1);user.setLastLoginAt(Instant.now());
         user = users.saveAndFlush(user);
-        privacyAcceptances.save(new PrivacyAcceptance(user.getId(),PRIVACY_POLICY_VERSION));
         initializeStarter(user);
         return user;
     }

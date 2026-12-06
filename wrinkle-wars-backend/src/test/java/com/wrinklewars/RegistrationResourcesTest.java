@@ -14,7 +14,7 @@ import static org.mockito.Mockito.*;
 
 
 /** Checks registration ownership using the persisted user returned by merge, and null initial optimistic-lock versions. */
-class RegistrationPolicyVersionTest {
+class RegistrationResourcesTest {
     @Test
     void starterPacksAndCardsUsePersistedUserId() {
         UserAccountRepository users = mock(UserAccountRepository.class);
@@ -28,7 +28,6 @@ class RegistrationPolicyVersionTest {
         GameModeConfigurationRepository gameModes = mock(GameModeConfigurationRepository.class);
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         EconomyService economyService = mock(EconomyService.class);
-        PrivacyAcceptanceRepository privacyAcceptances = mock(PrivacyAcceptanceRepository.class);
 
         Role role = new Role("USER", "Direttore");
         role.setId(1);
@@ -56,12 +55,11 @@ class RegistrationPolicyVersionTest {
 
         AuthService service = new AuthService(
             users, roles, packs, purchases, elders, instances, decks, compositions,
-            gameModes, encoder, economyService, privacyAcceptances);
+            gameModes, encoder, economyService);
         UserAccount registered = service.register("direttore@example.org", "Direttore",
-            "Mario", "Rossi", "password123", true, true, AuthService.PRIVACY_POLICY_VERSION);
+            "Mario", "Rossi", "password123");
 
         assertEquals(Integer.valueOf(42), registered.getId());
-        verify(privacyAcceptances, times(1)).save(any(PrivacyAcceptance.class));
         var cap = org.mockito.ArgumentCaptor.forClass(PackPurchase.class);
         verify(purchases, times(3)).save(cap.capture());
         var instanceCaptor = org.mockito.ArgumentCaptor.forClass(CardInstance.class);
