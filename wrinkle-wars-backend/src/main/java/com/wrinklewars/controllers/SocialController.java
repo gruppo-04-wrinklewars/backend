@@ -64,9 +64,16 @@ public class SocialController {
     @PostMapping("/challenges/{id}/accept") public ChallengeResponse accept(@PathVariable Long id,@RequestBody Map<String,Object> payload,HttpServletRequest request) {
         return social.acceptChallenge(current.require(request).getId(),id,longVal(payload.get("deckId")));
     }
-    @GetMapping("/users/{id}/tradable-cards") public List<Map<String,Object>> tradable(@PathVariable Integer id,HttpServletRequest request) {
-        if(!id.equals(current.require(request).getId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo le tue carte sono visibili");
-        return social.tradable(id);
+    /** Lists exchangeable quantities; only the owner receives a physical instance identifier. */
+    @io.swagger.v3.oas.annotations.Operation(summary="Consult available trade cards", description="Authenticated active players only. Other players expose cardId and quantity; instanceId is omitted. Own cards include an eligible instanceId. Availability is advisory and does not reserve cards.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="200",description="Available card models",content=@io.swagger.v3.oas.annotations.media.Content(array=@io.swagger.v3.oas.annotations.media.ArraySchema(schema=@io.swagger.v3.oas.annotations.media.Schema(implementation=TradableCardResponse.class)))),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="401",description="Authentication required or session revoked"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="403",description="Account inactive or staff setup required"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="404",description="Player not found or unavailable")
+    })
+    @GetMapping("/users/{id}/tradable-cards") public List<TradableCardResponse> tradable(@PathVariable Integer id,HttpServletRequest request) {
+        return social.tradableFor(current.require(request).getId(),id);
     }
     @GetMapping("/trades") public List<TradeResponse> trades(HttpServletRequest request) {return social.trades(current.require(request).getId());}
     @GetMapping("/trades/{id}") public TradeResponse trade(@PathVariable Long id,HttpServletRequest request) {

@@ -169,6 +169,16 @@ public class SocialService {
         }
         return result;
     }
+    /** Returns the same availability used by trade validation, with an explicit public projection. */
+    @Transactional(readOnly=true)
+    public List<TradableCardResponse> tradableFor(Integer viewerId,Integer targetId) {
+        boolean own=viewerId.equals(targetId);
+        if(!own)other(viewerId,targetId);
+        return tradable(targetId).stream()
+            .map(row -> new TradableCardResponse((Integer)row.get("cardId"),
+                ((Number)row.get("quantity")).longValue(),own?(Long)row.get("instanceId"):null))
+            .sorted(Comparator.comparing(TradableCardResponse::cardId)).toList();
+    }
     private CardInstance tradableInstance(Integer userId,Long instanceId) {
         CardInstance card=instances.findById(instanceId).filter(x -> x.getUserId().equals(userId)
             &&!"LOCKED_TRADE".equals(x.getStatus())&&!gameService.fightingCopies(userId).contains(x.getId())).orElseThrow(() -> conflict("Carta non scambiabile"));
