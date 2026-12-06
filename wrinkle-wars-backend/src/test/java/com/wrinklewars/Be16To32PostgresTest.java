@@ -102,27 +102,28 @@ class Be16To32PostgresTest {
         assertEquals(3, users.findById(id).orElseThrow().getCreditBalance());
         assertEquals(1, ledger.findByUserIdOrderByCreatedAtDesc(id).stream().filter(t -> t.getAmount()==3).count());
     }
-    @Test void tradeTransfersOnlyAfterFinalApproval() {
+    @Test void tradeTransfersOnlyAfterRecipientConsent() {
         int a = register().getId(), b = register().getId(), outsider = register().getId();
         int modelA = instances.findByUserId(a).getFirst().getCardId();
         int modelB = instances.findByUserId(b).stream().map(CardInstance::getCardId).filter(x -> x != modelA).findFirst().orElseThrow();
         long offered = instances.saveAndFlush(new CardInstance(a,modelA)).getId();
         long returned = instances.saveAndFlush(new CardInstance(b,modelB)).getId();
-        var request = social.sendTrade(a,b,offered);
+        var request = social.sendTrade(a,b,offered,modelB);
         assertEquals("PENDING",request.status());
         assertEquals(a, instances.findById(offered).orElseThrow().getUserId());
         assertEquals("LOCKED_TRADE", instances.findById(offered).orElseThrow().getStatus());
-        status(HttpStatus.FORBIDDEN, () -> social.counterTrade(outsider,request.id(),returned));
-        assertEquals("COUNTER_OFFERED", social.counterTrade(b,request.id(),returned).status());
+        assertEquals(modelB,request.requestedCardId());
+        assertEquals("AVAILABLE",instances.findById(returned).orElseThrow().getStatus());
+        status(HttpStatus.FORBIDDEN, () -> social.acceptTrade(outsider,request.id()));
         assertEquals(b, instances.findById(returned).orElseThrow().getUserId());
-        status(HttpStatus.FORBIDDEN, () -> social.acceptTrade(b,request.id()));
-        assertEquals("ACCEPTED", social.acceptTrade(a,request.id()).status());
+        status(HttpStatus.FORBIDDEN, () -> social.acceptTrade(a,request.id()));
+        assertEquals("ACCEPTED", social.acceptTrade(b,request.id()).status());
         assertEquals(b, instances.findById(offered).orElseThrow().getUserId());
         assertEquals(a, instances.findById(returned).orElseThrow().getUserId());
         assertEquals("AVAILABLE", instances.findById(offered).orElseThrow().getStatus());
         assertEquals("AVAILABLE", instances.findById(returned).orElseThrow().getStatus());
         assertEquals(2, transfers.findAll().stream().filter(t -> request.id().equals(t.getTradeId())).count());
-        status(HttpStatus.CONFLICT, () -> social.acceptTrade(a,request.id()));
+        status(HttpStatus.CONFLICT, () -> social.acceptTrade(b,request.id()));
     }
     @Test void automaticChallengeRemainsPendingUntilRecipientAccepts() {
         UserAccount sender=register(), recipient=register();

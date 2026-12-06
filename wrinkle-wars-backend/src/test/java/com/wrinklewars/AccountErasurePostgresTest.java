@@ -62,7 +62,9 @@ class AccountErasurePostgresTest {
         long first=completed(survivor,erased).getId(),second=completed(survivor,erased).getId();
         long pending=social.sendChallenge(keep,remove,deck(survivor).getId()).id();
         Long spareKeep=spare(survivor),spareErase=spare(erased);
-        long trade=social.sendTrade(keep,remove,spareKeep).id();social.counterTrade(remove,trade,spareErase);
+        int requestedModel=instances.findById(spareErase).orElseThrow().getCardId();
+        long trade=social.sendTrade(keep,remove,spareKeep,requestedModel).id();
+        assertEquals("AVAILABLE",instances.findById(spareErase).orElseThrow().getStatus());
         assertEquals(1,game.usedSlotsToday(keep));
         accounts.delete(erased);
         assertFalse(users.existsById(remove));
@@ -71,6 +73,9 @@ class AccountErasurePostgresTest {
         assertEquals("CANCELLED",trades.findById(trade).orElseThrow().getStatus());
         assertEquals("AVAILABLE",instances.findById(spareKeep).orElseThrow().getStatus());
         assertFalse(instances.existsById(spareErase));
+        var tradeHistory=social.response(trades.findById(trade).orElseThrow(),keep);
+        assertNull(tradeHistory.recipientId());assertEquals("Account eliminato",tradeHistory.recipientName());
+        assertEquals(requestedModel,tradeHistory.requestedCardId());
         for(long id:new long[]{first,second}) {
             Challenge c=challenges.findById(id).orElseThrow();assertNull(c.getOpponentId());assertNull(c.getWinnerId());
             assertEquals("Account eliminato",game.match(keep,c).get("opponentName"));

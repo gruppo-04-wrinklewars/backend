@@ -16,4 +16,16 @@ public interface TradeRepository extends JpaRepository<Trade, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Trade s where s.id = :id")
     Optional<Trade> findForUpdate(@Param("id") Long id);
+    java.util.List<Trade> findBySenderIdAndStatus(Integer senderId,String status);
+    interface Participants {Integer getSenderId();Integer getRecipientId();}
+    @Query("select t.senderId as senderId,t.recipientId as recipientId from Trade t where t.id=:id")
+    Optional<Participants> findParticipants(@Param("id") Long id);
+    @Query("select t.id from Trade t where t.senderId=:sender and t.status='PENDING' order by t.id")
+    java.util.List<Long> pendingIdsBySender(@Param("sender") Integer sender);
+    @Query("select t.id from Trade t where t.status='PENDING' and (t.senderId=:uid or t.recipientId=:uid) order by t.id")
+    java.util.List<Long> pendingIdsForParticipant(@Param("uid") Integer uid);
+    @Query("select t.id from Trade t where t.status='PENDING' and t.expiresAt<=:now order by t.id")
+    java.util.List<Long> expiredPendingIds(@Param("now") java.time.Instant now);
+    @Query("select t.id from Trade t where t.status='PENDING' order by t.id")
+    java.util.List<Long> pendingIds();
 }

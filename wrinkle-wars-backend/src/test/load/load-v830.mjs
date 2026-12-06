@@ -28,7 +28,7 @@ while(Date.now()<readyDeadline){
  await delay(1000);
 }
 if(!ready)throw new Error(`Test backend not ready within 300 seconds: ${lastReadiness}`);
-async function worker(stage,workerId,metrics){
+function client(metrics){
  const jar=new Map();let csrf='';
  async function request(path,method='GET',body){
   const start=performance.now();try{
@@ -43,10 +43,14 @@ async function worker(stage,workerId,metrics){
    const value=text?JSON.parse(text):null;metrics.push({ms:performance.now()-start,ok:true});return value;
   }catch(e){metrics.push({ms:performance.now()-start,ok:false});throw e}
  }
- csrf=(await request('/api/auth/csrf')).token;
+ return {request,refreshCsrf:async()=>{csrf=(await request('/api/auth/csrf')).token;}};
+}
+async function worker(stage,workerId,metrics){
+ const {request,refreshCsrf}=client(metrics);
+ await refreshCsrf();
  const key=`load_${stage}_${workerId}_${randomUUID().replaceAll('-','').slice(0,14)}`;
  await request('/api/auth/register','POST',{email:`${key}@example.org`,displayName:key,name:'Load',surname:'Fixture',password:`Test${randomUUID()}A1`});
- csrf=(await request('/api/auth/csrf')).token;
+ await refreshCsrf();
  const packs=await request('/api/inventory/packs');assert.ok(packs.length>=3);
  const cards=await request(`/api/inventory/packs/${packs[0].id}/open`,'POST');assert.equal(cards.length,5);
  for(let i=0;i<3;i++){await request('/api/cards');await request('/api/packs');await request('/api/collection');await request('/api/public/maintenance');}
@@ -66,3 +70,26 @@ for(const concurrency of [2,5,10]){
 }
 console.log(JSON.stringify({summary:true,requests:totalRequests,errors:totalRequestErrors,failedWorkers:totalFailedWorkers,expectedRequests:306}));
 if(totalErrors||totalRequests!==306)process.exitCode=1;
+// Separate smoke flow: two independent sessions, a complete proposal, privacy and recipient consent.
+const smokeMetrics=[];
+async function tradePlayer(label){
+ const c=client(smokeMetrics);await c.refreshCsrf();
+ const key=`trade_${label}_${randomUUID().replaceAll('-','').slice(0,14)}`;
+ const player=await c.request('/api/auth/register','POST',{email:`${key}@example.org`,displayName:key,password:`Test${randomUUID()}A1`});
+ await c.refreshCsrf();const packs=await c.request('/api/inventory/packs');assert.ok(packs.length>=3);
+ const opened=await c.request(`/api/inventory/packs/${packs[0].id}/open`,'POST');assert.equal(opened.length,5);
+ return {c,player};
+}
+try {
+ const a=await tradePlayer('a'),b=await tradePlayer('b');
+ const own=await a.c.request(`/api/users/${a.player.id}/tradable-cards`);
+ const other=await a.c.request(`/api/users/${b.player.id}/tradable-cards`);
+ assert.ok(own.length>0&&other.length>0);assert.ok(own[0].instanceId);assert.ok(other.every(row=>!Object.hasOwn(row,'instanceId')));
+ const proposal=await a.c.request('/api/trades','POST',{recipientId:b.player.id,offeredCardId:own[0].instanceId,requestedCardId:other[0].cardId});
+ assert.equal(proposal.status,'PENDING');assert.equal(proposal.requestedCardId,other[0].cardId);
+ const incoming=await b.c.request(`/api/trades/${proposal.id}`);assert.equal(incoming.offeredCardId,null);
+ const accepted=await b.c.request(`/api/trades/${proposal.id}/accept`,'POST');assert.equal(accepted.status,'ACCEPTED');assert.equal(accepted.counterOfferedModelId,null);
+ const history=await a.c.request(`/api/trades/${proposal.id}`);assert.equal(history.status,'ACCEPTED');assert.equal(history.offeredCardId,null);
+ await a.c.request('/api/auth/logout','POST');await b.c.request('/api/auth/logout','POST');
+ assert.equal(smokeMetrics.length,18);console.log(JSON.stringify({directTradeSmoke:true,requests:smokeMetrics.length,errors:0,expectedRequests:18}));
+} catch(e) {console.error('DIRECT TRADE SMOKE FAILED: '+String(e.message||e));console.log(JSON.stringify({directTradeSmoke:false,requests:smokeMetrics.length,errors:smokeMetrics.filter(m=>!m.ok).length,expectedRequests:18}));process.exitCode=1;}

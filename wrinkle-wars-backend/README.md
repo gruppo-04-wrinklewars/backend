@@ -18,11 +18,11 @@ This repository's Compose stack starts only the backend and PostgreSQL. It mount
 
 ## Tradable cards (BE-90)
 
-Authenticated active players can consult their own or another eligible player's available cards at `GET /api/users/{id}/tradable-cards`. Only the owner receives `instanceId`; other players receive `cardId` and positive `quantity`. See [TRADABLE_CARDS.md](docs/TRADABLE_CARDS.md). The existing negotiation flow is unchanged until BE-95.
+Authenticated active players can consult their own or another eligible player's available cards at `GET /api/users/{id}/tradable-cards`. Only the owner receives `instanceId`; other players receive `cardId` and positive `quantity`. See [TRADABLE_CARDS.md](docs/TRADABLE_CARDS.md). The direct one-for-one proposal flow is documented in [TRADES.md](docs/TRADES.md).
 
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 160 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 176 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 

@@ -79,11 +79,12 @@ public class SocialController {
     @GetMapping("/trades/{id}") public TradeResponse trade(@PathVariable Long id,HttpServletRequest request) {
         Integer uid=current.require(request).getId();Trade s=trades.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
         if(!uid.equals(s.getRecipientId())&&!uid.equals(s.getSenderId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return social.response(s);
+        return social.response(s,uid);
     }
-    @PostMapping("/trades") public TradeResponse sendTrade(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
-        return social.sendTrade(current.require(request).getId(),integer(payload.get("recipientId")),
-            longVal(payload.get("offeredCardId")));
+    /** Submits the complete one-for-one proposal; only the offered copy is reserved. */
+    @io.swagger.v3.oas.annotations.Operation(summary="Send a complete card trade proposal", description="offeredCardId is the sender's physical copy; requestedCardId is the recipient's card model. Only the recipient may accept or reject. The proposal expires after 72 hours.")
+    @PostMapping("/trades") public TradeResponse sendTrade(@jakarta.validation.Valid @RequestBody TradeRequest payload,HttpServletRequest request) {
+        return social.sendTrade(current.require(request).getId(),payload.recipientId(),payload.offeredCardId(),payload.requestedCardId());
     }
     @PostMapping({"/trades/{id}/reject","/trades/{id}/decline"})
     public TradeResponse decline(@PathVariable Long id,HttpServletRequest request) {
@@ -92,10 +93,7 @@ public class SocialController {
     @PostMapping("/trades/{id}/cancel") public TradeResponse cancelTrade(@PathVariable Long id,HttpServletRequest request) {
         return social.rejectTrade(current.require(request).getId(),id,true);
     }
-    @PostMapping("/trades/{id}/counter")
-    public TradeResponse counterTrade(@PathVariable Long id,@RequestBody Map<String,Object> payload,HttpServletRequest request) {
-        return social.counterTrade(current.require(request).getId(),id,longVal(payload.get("offeredCardId")));
-    }
+    @io.swagger.v3.oas.annotations.Operation(summary="Accept a complete trade proposal", description="Only the recipient can accept. The server selects an eligible physical copy of the requested model. HTTP 409 means the trade is no longer available or a card cannot be exchanged; no partial transfer occurs.")
     @PostMapping("/trades/{id}/accept")
     public TradeResponse acceptTrade(@PathVariable Long id,HttpServletRequest request) {
         return social.acceptTrade(current.require(request).getId(),id);

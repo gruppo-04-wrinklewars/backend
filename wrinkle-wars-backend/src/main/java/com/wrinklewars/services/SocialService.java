@@ -159,7 +159,7 @@ public class SocialService {
             if(!"LOCKED_TRADE".equals(c.getStatus()))total.merge(c.getCardId(),1L,Long::sum);
             if(!"LOCKED_TRADE".equals(c.getStatus()) && !fighting.contains(c.getId())) {
                 available.merge(c.getCardId(),1L,Long::sum);
-                sample.putIfAbsent(c.getCardId(),c.getId());
+                sample.merge(c.getCardId(),c.getId(),Long::max);
             }
         }
         List<Map<String,Object>> result=new ArrayList<>();
@@ -190,125 +190,124 @@ public class SocialService {
     public List<TradeResponse> trades(Integer userId) {
         expire();return trades.findAll().stream()
             .filter(s -> userId.equals(s.getSenderId())||userId.equals(s.getRecipientId()))
-            .sorted(Comparator.comparing(Trade::getCreatedAt).reversed()).map(this::response).toList();
+            .sorted(Comparator.comparing(Trade::getCreatedAt).reversed()).map(s -> response(s,userId)).toList();
     }
-    /**
-     * Creates an authorized trade request and reserves the offered card copy.
-     */
+    private static boolean eligiblePlayer(UserAccount u) {
+        return u.isActive()&&!u.isDeleted()&&!u.isStaffSetupRequired();
+    }
+    /** Lock account rows in stable order and refresh their state before a trade mutation. */
+    private void lockTradeAccounts(Integer sender,Integer recipient,boolean creation,boolean requireEligible) {
+        if(requireEligible&&(sender==null||recipient==null))throw conflict("Account eliminato");
+        for(Integer id:java.util.stream.Stream.of(sender,recipient).filter(Objects::nonNull).distinct().sorted().toList()) {
+            var account=users.findForUpdate(id);
+            if(account.isEmpty()) {
+                if(!requireEligible)continue;
+                if(creation&&id.equals(recipient))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato");
+                throw conflict("Account non disponibile");
+            }
+            UserAccount u=account.get();em.refresh(u,LockModeType.PESSIMISTIC_WRITE);
+            if(requireEligible&&!eligiblePlayer(u)) {
+                if(creation&&id.equals(recipient))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato");
+                throw conflict("Un account non e disponibile per lo scambio");
+            }
+        }
+    }
+    /** Choose an eligible physical copy server-side using the same quantity rules as BE-90. */
+    private CardInstance requestedInstance(Integer owner,Integer model) {
+        Long id=tradable(owner).stream().filter(row -> model.equals(row.get("cardId")))
+            .map(row -> (Long)row.get("instanceId")).findFirst()
+            .orElseThrow(() -> conflict("La carta richiesta non e piu scambiabile"));
+        return tradableInstance(owner,id);
+    }
+    private void refreshCopy(CardInstance card) {em.refresh(card,LockModeType.PESSIMISTIC_WRITE);}
+    /** Checks both models, reserves only the sender's physical copy, and persists the requested model. */
     @Transactional
-    public TradeResponse sendTrade(Integer senderId,Integer recipientId,Long offeredId) {
-        lockParticipants(senderId,recipientId);requireActive(senderId);other(senderId,recipientId);expire();
-        if(trades.findAll().stream().anyMatch(x -> senderId.equals(x.getSenderId())&&"PENDING".equals(x.getStatus())))
-            throw conflict("Puoi avere un solo scambio inviato in attesa");
+    public TradeResponse sendTrade(Integer senderId,Integer recipientId,Long offeredId,Integer requestedId) {
+        if(recipientId==null||recipientId<=0||offeredId==null||offeredId<=0||requestedId==null||requestedId<=0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Seleziona destinatario e entrambe le carte");
+        if(senderId.equals(recipientId))throw conflict("Non puoi scegliere te stesso");
+        lockTradeAccounts(senderId,recipientId,true,true);
+        for(Long pendingId:trades.pendingIdsBySender(senderId)) {
+            Trade existing=lockedTrade(pendingId);
+            if(!"PENDING".equals(existing.getStatus()))continue;
+            if(!Instant.now().isBefore(existing.getExpiresAt()))expireTrade(existing);
+            else throw conflict("Puoi avere un solo scambio inviato in attesa");
+        }
         CardInstance offered=tradableInstance(senderId,offeredId);
-        em.lock(offered,LockModeType.PESSIMISTIC_WRITE);
-        if("LOCKED_TRADE".equals(offered.getStatus())||gameService.fightingCopies(senderId).contains(offered.getId()))throw conflict("Carta non piu disponibile");
+        refreshCopy(offered);tradableInstance(senderId,offeredId);
+        // The recipient account lock protects this availability check, but no recipient copy is reserved.
+        requestedInstance(recipientId,requestedId);
         Trade trade=trades.save(new Trade(senderId,recipientId,Instant.now().plus(72,java.time.temporal.ChronoUnit.HOURS)));
         offered.setStatus("LOCKED_TRADE");instances.save(offered);
         offers.save(new OfferedTradeCard(trade.getId(),offeredId));
+        requests.save(new RequestedTradeCard(trade.getId(),requestedId,(short)1));
         notifications.trade(NotificationType.TRADE_RECEIVED,recipientId,senderId,trade.getId());
-        return response(trade);
+        return response(trade,senderId);
     }
-    /** The recipient selects ONE card; ownership is not yet transferred. */
-    @Transactional
-    public TradeResponse counterTrade(Integer recipient,Long id,Long ownCardId) {
-        Trade candidate=trades.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
-        if(!recipient.equals(candidate.getRecipientId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo il destinatario può proporre la carta in cambio");
-        lockParticipants(recipient,candidate.getSenderId());requireActive(recipient);
-        Trade trade=lockedTrade(id);
-        if(!recipient.equals(trade.getRecipientId()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo il destinatario puo proporre la carta in cambio");
-        requireOpenTrade(trade);
-        if(!acceptedCards.findByTradeId(id).isEmpty())
-            throw conflict("Hai gia inviato la controproposta. Attendi la risposta del proponente.");
-        if(!users.findById(trade.getSenderId()).map(UserAccount::isActive).orElse(false))
-            throw conflict("Il proponente ha disattivato il proprio account");
-        if(ownCardId==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Seleziona una carta");
-        CardInstance outgoing=tradableInstance(recipient,ownCardId);
-        // Lock the instance, then recheck the state after the lock: no simultaneous offers
-        // can reserve the same physical copy.
-        em.lock(outgoing,LockModeType.PESSIMISTIC_WRITE);
-        if("LOCKED_TRADE".equals(outgoing.getStatus())||gameService.fightingCopies(recipient).contains(outgoing.getId()))throw conflict("Carta non piu disponibile");
-        outgoing.setStatus("LOCKED_TRADE");
-        instances.save(outgoing);
-        AcceptedTradeCard counter=new AcceptedTradeCard();
-        counter.setTradeId(id);counter.setCardInstanceId(ownCardId);
-        acceptedCards.save(counter);
-        notifications.trade(NotificationType.TRADE_COUNTER_OFFERED,trade.getSenderId(),recipient,id);
-        // The original V6 DB CHECK allows PENDING. Counterproposal is detected
-        // from the presence of the linked card, without a schema migration.
-        return response(trade);
+    private TradeRepository.Participants tradeParticipants(Long id) {
+        return trades.findParticipants(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
     }
-    /**
-     * The recipient can reject the initial request; after the counteroffer ONLY
-     * the original sender can reject it. The sender may cancel at either phase;
-     * the recipient may withdraw a submitted counteroffer.
-     */
+    private void requireTradeActor(Integer senderId,Integer recipientId,Integer actor,boolean sender) {
+        if(!actor.equals(sender?senderId:recipientId))throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+            sender?"Solo il mittente puo annullare lo scambio":"Solo il destinatario puo rispondere allo scambio");
+    }
+    /** The recipient rejects; the sender cancels. No counteroffer phase exists. */
     @Transactional
     public TradeResponse rejectTrade(Integer userId,Long id,boolean cancel) {
-        Trade trade=lockedTrade(id);
-        boolean sender=userId.equals(trade.getSenderId());
-        boolean recipient=userId.equals(trade.getRecipientId());
-        if(!sender&&!recipient)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Non partecipi a questo scambio");
-        if(!"PENDING".equals(trade.getStatus())) {
-            if((cancel&&"CANCELLED".equals(trade.getStatus())) ||
-                (!cancel&&"DECLINED".equals(trade.getStatus())))return response(trade);
-            throw conflict("Scambio non modificabile: "+trade.getStatus());
+        var participants=tradeParticipants(id);requireTradeActor(participants.getSenderId(),participants.getRecipientId(),userId,cancel);
+        lockTradeAccounts(participants.getSenderId(),participants.getRecipientId(),false,false);
+        Trade trade=lockedTrade(id);requireTradeActor(trade.getSenderId(),trade.getRecipientId(),userId,cancel);
+        String terminal=cancel?"CANCELLED":"DECLINED";
+        if(terminal.equals(trade.getStatus()))return response(trade,userId);
+        if(!"PENDING".equals(trade.getStatus()))throw conflict("Scambio non modificabile: "+trade.getStatus());
+        if(!Instant.now().isBefore(trade.getExpiresAt())) {
+            expireTrade(trade);return response(trade,userId);
         }
-        boolean counterPresent=!acceptedCards.findByTradeId(id).isEmpty();
-        if(cancel&&!sender&&!counterPresent)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Il destinatario può ritirare una controproposta già inviata");
-        if(!cancel && ((counterPresent&&!sender)||(!counterPresent&&!recipient)))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                counterPresent?"Solo il proponente puo rifiutare la controproposta":"Solo il destinatario puo rifiutare la richiesta");
-        trade.setStatus(cancel?"CANCELLED":"DECLINED");
-        trades.save(trade);
-        releaseTrade(trade);
+        trade.setStatus(terminal);trades.save(trade);releaseTrade(trade);
         notifications.trade(cancel?NotificationType.TRADE_CANCELLED:NotificationType.TRADE_DECLINED,
-            sender?trade.getRecipientId():trade.getSenderId(),userId,id);
-        return response(trade);
+            cancel?trade.getRecipientId():trade.getSenderId(),userId,id);
+        return response(trade,userId);
     }
-    /** Transfer both cards only after final approval by the original sender. */
+    /** Recipient consent selects the requested model's eligible copy and atomically transfers both cards. */
     @Transactional
-    public TradeResponse acceptTrade(Integer sender,Long id) {
-        Trade candidate=trades.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
-        if(!sender.equals(candidate.getSenderId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo il proponente originale può accettare la controproposta");
-        lockParticipants(sender,candidate.getRecipientId());requireActive(sender);
-        Trade trade=lockedTrade(id);
-        if(!sender.equals(trade.getSenderId()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo il proponente originale puo accettare la controproposta");
-        requireOpenTrade(trade);
-        AcceptedTradeCard counter=acceptedCards.findByTradeId(id).stream().findFirst()
-            .orElseThrow(() -> conflict("Il destinatario non ha ancora proposto una carta"));
-        if(!users.findById(trade.getRecipientId()).map(UserAccount::isActive).orElse(false))
-            throw conflict("Il destinatario ha disattivato il proprio account");
-        OfferedTradeCard original=offers.findByTradeId(id).stream().findFirst()
-            .orElseThrow(() -> conflict("Carta iniziale non trovata"));
-        CardInstance offered=instances.findById(original.getCardInstanceId())
-            .orElseThrow(() -> conflict("La carta iniziale non esiste piu"));
-        CardInstance returned=instances.findById(counter.getCardInstanceId())
-            .orElseThrow(() -> conflict("La carta della controproposta non esiste piu"));
-        // The trade row was locked first; these copies cannot be reused by another trade.
-        em.lock(offered,LockModeType.PESSIMISTIC_WRITE);
-        em.lock(returned,LockModeType.PESSIMISTIC_WRITE);
-        verifyReservedCopy(offered,trade.getSenderId());
-        verifyReservedCopy(returned,trade.getRecipientId());
-        int recipient=trade.getRecipientId();
+    public TradeResponse acceptTrade(Integer recipient,Long id) {
+        var participants=tradeParticipants(id);requireTradeActor(participants.getSenderId(),participants.getRecipientId(),recipient,false);
+        lockTradeAccounts(participants.getSenderId(),participants.getRecipientId(),false,true);
+        Trade trade=lockedTrade(id);requireTradeActor(trade.getSenderId(),trade.getRecipientId(),recipient,false);requireOpenTrade(trade);
+        int sender=trade.getSenderId();
+        var requestedRows=requests.findByTradeId(id);
+        if(requestedRows.size()!=1||requestedRows.getFirst().getQuantity()!=1||!acceptedCards.findByTradeId(id).isEmpty())
+            throw conflict("Proposta precedente non compatibile. Rifiutala o annullala e inviane una nuova");
+        int requested=requestedRows.getFirst().getCardId();
+        var offeredRows=offers.findByTradeId(id);
+        if(offeredRows.size()!=1)throw conflict("Carta offerta non disponibile");
+        CardInstance offered=instances.findById(offeredRows.getFirst().getCardInstanceId())
+            .orElseThrow(() -> conflict("La carta offerta non esiste piu"));
+        CardInstance returned=requestedInstance(recipient,requested);
+        if(offered.getId().equals(returned.getId()))throw conflict("Copie non valide");
+        // The accounts and trade are already locked. Lock physical rows in stable id order too.
+        java.util.stream.Stream.of(offered,returned).sorted(Comparator.comparing(CardInstance::getId)).forEach(this::refreshCopy);
+        verifyReservedCopy(offered,sender);
+        if(!Objects.equals(requested,returned.getCardId()))throw conflict("La carta richiesta non e piu disponibile");
+        tradableInstance(recipient,returned.getId());
+        AcceptedTradeCard accepted=new AcceptedTradeCard();accepted.setTradeId(id);accepted.setCardInstanceId(returned.getId());
+        acceptedCards.save(accepted);
         offered.setUserId(recipient);offered.setStatus("AVAILABLE");
         returned.setUserId(sender);returned.setStatus("AVAILABLE");
         instances.save(offered);instances.save(returned);
         recordTransfer(id,offered.getId(),sender,recipient);
         recordTransfer(id,returned.getId(),recipient,sender);
-        trade.setStatus("ACCEPTED");
-        trade.setAcceptedAt(Instant.now());
-        trade.setCompletedAt(Instant.now());
-        trades.save(trade);
-        notifications.trade(NotificationType.TRADE_ACCEPTED,trade.getRecipientId(),sender,id);
-        notifications.trade(NotificationType.TRADE_ACCEPTED,sender,trade.getRecipientId(),id);
-        return response(trade);
+        trade.setStatus("ACCEPTED");Instant now=Instant.now();trade.setAcceptedAt(now);trade.setCompletedAt(now);trades.save(trade);
+        notifications.trade(NotificationType.TRADE_ACCEPTED,recipient,sender,id);
+        notifications.trade(NotificationType.TRADE_ACCEPTED,sender,recipient,id);
+        return response(trade,recipient);
     }
     private Trade lockedTrade(Long id) {
-        return trades.findForUpdate(id).orElseThrow(() ->
+        Trade trade=trades.findForUpdate(id).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
+        // A pre-lock read may have populated the persistence context before another transaction completed.
+        em.refresh(trade,LockModeType.PESSIMISTIC_WRITE);
+        return trade;
     }
     private void requireOpenTrade(Trade s) {
         if(!"PENDING".equals(s.getStatus()))throw conflict("Scambio non piu disponibile: "+s.getStatus());
@@ -332,38 +331,63 @@ public class SocialService {
         item.setPreviousOwnerId(from);item.setNewOwnerId(to);item.setTransferredAt(Instant.now());
         transfers.save(item);
     }
-    /**
-     * Releases the card reservations associated with a trade.
-     */
+    /** Release only still-owned trade-locked copies; legacy counteroffer reservations are included. */
     private void releaseTrade(Trade s) {
-        // Both copies are frozen during the counteroffer phase; free both when
-        // rejected, cancelled or expired, without touching any other lock type.
-        List<Long> reserved=new ArrayList<>();
-        offers.findByTradeId(s.getId()).forEach(x -> reserved.add(x.getCardInstanceId()));
-        acceptedCards.findByTradeId(s.getId()).forEach(x -> reserved.add(x.getCardInstanceId()));
-        for(Long instanceId:reserved) {
-            CardInstance card=instances.findById(instanceId).orElse(null);
-            if(card!=null && "LOCKED_TRADE".equals(card.getStatus())) {
+        Map<Long,Integer> reserved=new TreeMap<>();
+        offers.findByTradeId(s.getId()).forEach(x -> reserved.put(x.getCardInstanceId(),s.getSenderId()));
+        acceptedCards.findByTradeId(s.getId()).forEach(x -> reserved.put(x.getCardInstanceId(),s.getRecipientId()));
+        for(var entry:reserved.entrySet()) {
+            CardInstance card=instances.findById(entry.getKey()).orElse(null);
+            if(card==null)continue;
+            refreshCopy(card);
+            if(Objects.equals(entry.getValue(),card.getUserId())&&"LOCKED_TRADE".equals(card.getStatus())) {
                 card.setStatus("AVAILABLE");instances.save(card);
             }
         }
     }
-    public TradeResponse response(Trade s) {
-        Long offered=offers.findByTradeId(s.getId()).stream().findFirst()
-            .map(OfferedTradeCard::getCardInstanceId).orElse(null);
-        Integer requested=requests.findByTradeId(s.getId()).stream().findFirst()
-            .map(RequestedTradeCard::getCardId).orElse(null);
-        Long counter=acceptedCards.findByTradeId(s.getId()).stream().findFirst()
-            .map(AcceptedTradeCard::getCardInstanceId).orElse(null);
-        Integer offeredModelId=offered==null?null:instances.findById(offered).map(CardInstance::getCardId).orElse(null);
-        Integer counterModelId=counter==null?null:instances.findById(counter).map(CardInstance::getCardId).orElse(null);
-        return TradeResponse.from(s,offered,requested,offeredModelId,counter,counterModelId).withNames(playerName(s.getSenderId()),playerName(s.getRecipientId()));
+    /** Only participants may see trade history; a physical copy is visible only to its current owner. */
+    public TradeResponse response(Trade s,Integer viewer) {
+        if(!viewer.equals(s.getSenderId())&&!viewer.equals(s.getRecipientId()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Non partecipi a questo scambio");
+        CardInstance offered=offers.findByTradeId(s.getId()).stream().findFirst()
+            .flatMap(row -> instances.findById(row.getCardInstanceId())).orElse(null);
+        Integer requested=requests.findByTradeId(s.getId()).stream().findFirst().map(RequestedTradeCard::getCardId).orElse(null);
+        // Accepted rows of a new trade are settlement data, not a counteroffer.
+        var legacy=requested==null?acceptedCards.findByTradeId(s.getId()).stream().findFirst():Optional.<AcceptedTradeCard>empty();
+        CardInstance legacyCopy=legacy.flatMap(row -> instances.findById(row.getCardInstanceId())).orElse(null);
+        Long offeredVisible=offered!=null&&viewer.equals(s.getSenderId())&&viewer.equals(offered.getUserId())?offered.getId():null;
+        Long legacyVisible=legacyCopy!=null&&viewer.equals(s.getRecipientId())&&viewer.equals(legacyCopy.getUserId())?legacyCopy.getId():null;
+        return TradeResponse.from(s,offeredVisible,requested,offered==null?null:offered.getCardId(),legacyVisible,
+            legacyCopy==null?null:legacyCopy.getCardId(),legacy.isPresent(),playerName(s.getSenderId()),playerName(s.getRecipientId()));
+    }
+    /**
+     * Explicit, idempotent upgrade for old open negotiations. Never interprets a historical
+     * counteroffer as consent; closed trades and their links remain untouched.
+     */
+    @Transactional
+    public int cancelLegacyPendingTrades() {
+        int cancelled=0;
+        for(Long id:trades.pendingIds()) {
+            Trade trade=lockedTrade(id);
+            if(!"PENDING".equals(trade.getStatus()))continue;
+            if(!requests.findByTradeId(trade.getId()).isEmpty()&&acceptedCards.findByTradeId(trade.getId()).isEmpty())continue;
+            trade.setStatus("CANCELLED");trades.save(trade);releaseTrade(trade);
+            notifications.trade(NotificationType.TRADE_CANCELLED,trade.getSenderId(),null,trade.getId());
+            notifications.trade(NotificationType.TRADE_CANCELLED,trade.getRecipientId(),null,trade.getId());
+            cancelled++;
+        }
+        return cancelled;
+    }
+    private void expireTrade(Trade trade) {
+        trade.setStatus("EXPIRED");trades.save(trade);releaseTrade(trade);
+        notifications.trade(NotificationType.TRADE_EXPIRED,trade.getSenderId(),null,trade.getId());
+        notifications.trade(NotificationType.TRADE_EXPIRED,trade.getRecipientId(),null,trade.getId());
     }
     /** Account erasure cancels only pending requests; running battles are left intact. */
     @Transactional
     public void cancelPendingForAccount(Integer userId) {
-        for(Trade candidate:trades.findAll())if("PENDING".equals(candidate.getStatus()) && (userId.equals(candidate.getSenderId())||userId.equals(candidate.getRecipientId()))) {
-            Trade t=lockedTrade(candidate.getId());
+        for(Long tradeId:trades.pendingIdsForParticipant(userId)) {
+            Trade t=lockedTrade(tradeId);
             if("PENDING".equals(t.getStatus())){t.setStatus("CANCELLED");trades.save(t);releaseTrade(t);
                 notifications.trade(NotificationType.TRADE_CANCELLED,userId.equals(t.getSenderId())?t.getRecipientId():t.getSenderId(),userId,t.getId());}
         }
@@ -382,12 +406,10 @@ public class SocialService {
     @Transactional
     public void expire() {
         Instant now=Instant.now();
-        for(Trade candidate:trades.findAll())if("PENDING".equals(candidate.getStatus())&& !now.isBefore(candidate.getExpiresAt())) {
-            Trade t=lockedTrade(candidate.getId());
+        for(Long tradeId:trades.expiredPendingIds(now)) {
+            Trade t=lockedTrade(tradeId);
             if("PENDING".equals(t.getStatus()) && !now.isBefore(t.getExpiresAt())) {
-                t.setStatus("EXPIRED");trades.save(t);releaseTrade(t);
-                notifications.trade(NotificationType.TRADE_EXPIRED,t.getSenderId(),null,t.getId());
-                notifications.trade(NotificationType.TRADE_EXPIRED,t.getRecipientId(),null,t.getId());
+                expireTrade(t);
             }
         }
         for(Challenge candidate:challenges.findAll())if("PENDING".equals(candidate.getStatus())&&!gameService.isRunning(candidate.getId())&&!now.isBefore(candidate.getExpiresAt())) {

@@ -1,27 +1,26 @@
 package com.wrinklewars;
 
-import com.wrinklewars.dto.TradeResponse;
 import com.wrinklewars.entities.*;
 import com.wrinklewars.repositories.*;
-import com.wrinklewars.services.GameService;
-import com.wrinklewars.services.SocialService;
+import com.wrinklewars.services.*;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-
-/** Checks the one-card-for-one-card negotiation, final approval, ownership transfer, rejection, cancellation and expiration. */
+/** Direct proposal state machine, ownership, terminal actions, legacy safety and reservations. */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness=Strictness.LENIENT)
 class SocialTradeServiceTest {
     @Mock UserAccountRepository users;
     @Mock DeckRepository decks;
@@ -35,190 +34,102 @@ class SocialTradeServiceTest {
     @Mock CardTransferRepository transfers;
     @Mock GameService gameService;
     @Mock EntityManager em;
-    @Mock com.wrinklewars.services.NotificationService notifications;
+    @Mock NotificationService notifications;
     @InjectMocks SocialService service;
 
-    private Trade trade() {
-        Trade trade=new Trade(10,20,Instant.now().plusSeconds(3600));
-        trade.setId(81L);
-        lenient().when(trades.findForUpdate(81L)).thenReturn(Optional.of(trade));
-        lenient().when(trades.findById(81L)).thenReturn(Optional.of(trade));
-        for(int id : List.of(10,20)) {
-            UserAccount user=new UserAccount("player"+id,"player"+id+"@example.test","hash",1);
-            user.setId(id);
-            lenient().when(users.findById(id)).thenReturn(Optional.of(user));
-            lenient().when(users.findForUpdate(id)).thenReturn(Optional.of(user));
-        }
-        return trade;
+    private UserAccount user(int id) {
+        UserAccount u=new UserAccount("player"+id,"player"+id+"@example.test","hash",1);u.setId(id);
+        when(users.findById(id)).thenReturn(Optional.of(u));when(users.findForUpdate(id)).thenReturn(Optional.of(u));return u;
     }
     private CardInstance copy(int user,int model,long id,String state) {
-        CardInstance c=new CardInstance(user,model);
-        c.setId(id);c.setStatus(state);
-        return c;
+        CardInstance c=new CardInstance(user,model);c.setId(id);c.setStatus(state);
+        when(instances.findById(id)).thenReturn(Optional.of(c));return c;
     }
-    private AcceptedTradeCard counter() {
-        AcceptedTradeCard counter=new AcceptedTradeCard();
-        counter.setTradeId(81L);counter.setCardInstanceId(202L);
-        return counter;
+    private AcceptedTradeCard legacyCounter() {
+        AcceptedTradeCard row=new AcceptedTradeCard();row.setTradeId(81L);row.setCardInstanceId(202L);return row;
     }
-    private void responseMocks(CardInstance offered,CardInstance returned,boolean withCounter) {
+    private Trade trade() {
+        user(10);user(20);Trade t=new Trade(10,20,Instant.now().plusSeconds(3600));t.setId(81L);
+        var participants=mock(TradeRepository.Participants.class);
+        when(participants.getSenderId()).thenReturn(10);when(participants.getRecipientId()).thenReturn(20);
+        when(trades.findParticipants(81L)).thenReturn(Optional.of(participants));when(trades.findForUpdate(81L)).thenReturn(Optional.of(t));
         when(offers.findByTradeId(81L)).thenReturn(List.of(new OfferedTradeCard(81L,101L)));
-        when(instances.findById(101L)).thenReturn(Optional.of(offered));
-        if(withCounter) {
-            when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(counter()));
-            when(instances.findById(202L)).thenReturn(Optional.of(returned));
-        } else when(acceptedCards.findByTradeId(81L)).thenReturn(List.of());
+        when(requests.findByTradeId(81L)).thenReturn(List.of(new RequestedTradeCard(81L,2,(short)1)));
+        return t;
     }
-
-    @Test void recipientCanCounterOfferWithoutTransferringCards() {
-        Trade t=trade();
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        CardInstance returned=copy(20,2,202L,"AVAILABLE");
-        when(instances.findById(202L)).thenReturn(Optional.of(returned));
-        when(instances.findByUserId(20)).thenReturn(List.of(returned));
-        when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(),List.of(counter()));
-        when(offers.findByTradeId(81L)).thenReturn(List.of(new OfferedTradeCard(81L,101L)));
-        when(instances.findById(101L)).thenReturn(Optional.of(offered));
-        TradeResponse r=service.counterTrade(20,81L,202L);
-        assertEquals("COUNTER_OFFERED",r.status());
-        assertEquals(2,r.counterOfferedModelId());
-        assertEquals("PENDING",t.getStatus());
-        assertEquals("LOCKED_TRADE",returned.getStatus());
-        assertEquals(10,offered.getUserId());
-        assertEquals(20,returned.getUserId());
-        verify(acceptedCards).save(any(AcceptedTradeCard.class));
-        verifyNoInteractions(transfers);
+    private CardInstance offered(String state) {
+        CardInstance c=copy(10,1,101L,state);when(instances.findByUserId(10)).thenReturn(List.of(c));return c;
     }
-
-    @Test void senderCannotCounterOfferOwnTrade() {
-        trade();
-        ResponseStatusException error=assertThrows(ResponseStatusException.class,()->service.counterTrade(10,81L,202L));
-        assertEquals(HttpStatus.FORBIDDEN,error.getStatusCode());
-        verifyNoInteractions(acceptedCards,transfers);
+    private CardInstance requested(String state) {
+        CardInstance c=copy(20,2,202L,state);when(instances.findByUserId(20)).thenReturn(List.of(c));return c;
     }
-
-    @Test void senderCannotAcceptBeforeCounterOffer() {
-        trade();
-        when(acceptedCards.findByTradeId(81L)).thenReturn(List.of());
-        ResponseStatusException error=assertThrows(ResponseStatusException.class,()->service.acceptTrade(10,81L));
-        assertEquals(HttpStatus.CONFLICT,error.getStatusCode());
-        verifyNoInteractions(transfers);
+    private void status(HttpStatus expected,org.junit.jupiter.api.function.Executable action) {
+        assertEquals(expected,assertThrows(ResponseStatusException.class,action).getStatusCode());
     }
-
-    @Test void recipientCannotAcceptOwnCounterOffer() {
-        trade();
-        ResponseStatusException error=assertThrows(ResponseStatusException.class,()->service.acceptTrade(20,81L));
-        assertEquals(HttpStatus.FORBIDDEN,error.getStatusCode());
-        verifyNoInteractions(instances,transfers);
+    @Test void completeProposalReservesOnlyOfferedCopy() {
+        Trade t=trade();CardInstance a=offered("AVAILABLE"),b=requested("AVAILABLE");
+        when(trades.save(any(Trade.class))).thenReturn(t);
+        var response=service.sendTrade(10,20,101L,2);
+        assertEquals("PENDING",response.status());assertEquals(2,response.requestedCardId());assertEquals(101L,response.offeredCardId());
+        assertEquals("LOCKED_TRADE",a.getStatus());assertEquals("AVAILABLE",b.getStatus());
+        verify(requests).save(argThat(row->row.getTradeId().equals(81L)&&row.getCardId().equals(2)&&row.getQuantity()==1));
+        verify(offers).save(any(OfferedTradeCard.class));verify(instances,never()).save(b);
+        verify(notifications).trade(NotificationType.TRADE_RECEIVED,20,10,81L);verifyNoInteractions(transfers);
     }
-
-    @Test void senderAcceptsAndBothCardsChangeOwner() {
-        Trade t=trade();
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        CardInstance returned=copy(20,2,202L,"LOCKED_TRADE");
-        responseMocks(offered,returned,true);
-        when(instances.findByUserId(10)).thenReturn(List.of(offered));
-        when(instances.findByUserId(20)).thenReturn(List.of(returned));
-        TradeResponse r=service.acceptTrade(10,81L);
-        assertEquals("ACCEPTED",r.status());
-        assertEquals("ACCEPTED",t.getStatus());
-        assertEquals(20,offered.getUserId());
-        assertEquals(10,returned.getUserId());
-        assertEquals("AVAILABLE",offered.getStatus());
-        assertEquals("AVAILABLE",returned.getStatus());
-        assertNotNull(t.getCompletedAt());
-        verify(transfers,times(2)).save(any(CardTransfer.class));
+    @Test void unavailableRequestedModelPreventsProposal() {
+        trade();CardInstance a=offered("AVAILABLE");requested("LOCKED_TRADE");
+        status(HttpStatus.CONFLICT,()->service.sendTrade(10,20,101L,2));
+        assertEquals("AVAILABLE",a.getStatus());verify(trades,never()).save(any());verify(requests,never()).save(any());verifyNoInteractions(transfers,notifications);
     }
-
-    @Test void senderDeclinesCounterOfferAndUnlocksCards() {
-        Trade t=trade();
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        CardInstance returned=copy(20,2,202L,"LOCKED_TRADE");
-        responseMocks(offered,returned,true);
-        TradeResponse r=service.rejectTrade(10,81L,false);
-        assertEquals("DECLINED",r.status());
-        assertEquals("DECLINED",t.getStatus());
-        assertEquals("AVAILABLE",offered.getStatus());
-        assertEquals("AVAILABLE",returned.getStatus());
-        assertEquals(10,offered.getUserId());
-        assertEquals(20,returned.getUserId());
-        verifyNoInteractions(transfers);
+    @Test void senderCannotAccept() {
+        trade();status(HttpStatus.FORBIDDEN,()->service.acceptTrade(10,81L));verifyNoInteractions(transfers);
     }
-
-    @Test void recipientCannotDeclineAfterCounterOffer() {
-        trade();
-        when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(counter()));
-        ResponseStatusException error=assertThrows(ResponseStatusException.class,()->service.rejectTrade(20,81L,false));
-        assertEquals(HttpStatus.FORBIDDEN,error.getStatusCode());
-        verifyNoInteractions(transfers);
+    @Test void outsiderCannotAcceptOrRead() {
+        Trade t=trade();status(HttpStatus.FORBIDDEN,()->service.acceptTrade(30,81L));status(HttpStatus.FORBIDDEN,()->service.response(t,30));verifyNoInteractions(transfers);
     }
-
-    @Test void senderCanCancelPendingCounterOffer() {
-        Trade t=trade();
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        CardInstance returned=copy(20,2,202L,"LOCKED_TRADE");
-        responseMocks(offered,returned,true);
-        assertEquals("CANCELLED",service.rejectTrade(10,81L,true).status());
-        assertEquals("CANCELLED",t.getStatus());
-        assertEquals("AVAILABLE",offered.getStatus());
-        assertEquals("AVAILABLE",returned.getStatus());
+    @Test void recipientAcceptsAndOnlyTheRequestedModelChangesOwner() {
+        Trade t=trade();CardInstance a=offered("LOCKED_TRADE"),b=requested("AVAILABLE"),other=copy(20,3,303L,"AVAILABLE");
+        when(instances.findByUserId(20)).thenReturn(List.of(b,other));
+        var response=service.acceptTrade(20,81L);
+        assertEquals("ACCEPTED",response.status());assertNull(response.offeredCardId());assertNull(response.counterOfferedModelId());
+        assertEquals(20,a.getUserId());assertEquals(10,b.getUserId());assertEquals(20,other.getUserId());
+        assertEquals("AVAILABLE",a.getStatus());assertEquals("AVAILABLE",b.getStatus());assertNotNull(t.getCompletedAt());
+        verify(acceptedCards).save(argThat(row->row.getCardInstanceId().equals(202L)));
+        verify(transfers,times(2)).save(any(CardTransfer.class));verify(notifications).trade(NotificationType.TRADE_ACCEPTED,10,20,81L);verify(notifications).trade(NotificationType.TRADE_ACCEPTED,20,10,81L);
     }
-
-    @Test void recipientCanWithdrawCounterOffer() {
-        Trade trade=trade();
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        CardInstance returned=copy(20,2,202L,"LOCKED_TRADE");
-        responseMocks(offered,returned,true);
-        assertEquals("CANCELLED",service.rejectTrade(20,81L,true).status());
-        assertEquals("CANCELLED",trade.getStatus());
-        assertEquals("AVAILABLE",offered.getStatus());
-        assertEquals("AVAILABLE",returned.getStatus());
-        verifyNoInteractions(transfers);
+    @Test void recipientDeclinesAndFreesOnlyOffer() {
+        trade();CardInstance a=offered("LOCKED_TRADE"),b=requested("AVAILABLE");
+        assertEquals("DECLINED",service.rejectTrade(20,81L,false).status());assertEquals("AVAILABLE",a.getStatus());assertEquals("AVAILABLE",b.getStatus());
+        verify(instances,never()).save(b);verifyNoInteractions(transfers);
     }
-
+    @Test void senderCannotDecline() {
+        trade();status(HttpStatus.FORBIDDEN,()->service.rejectTrade(10,81L,false));verifyNoInteractions(transfers,notifications);
+    }
+    @Test void senderCancelsAndReleasesOfferIdempotently() {
+        trade();CardInstance a=offered("LOCKED_TRADE");assertEquals("CANCELLED",service.rejectTrade(10,81L,true).status());
+        assertEquals("CANCELLED",service.rejectTrade(10,81L,true).status());assertEquals("AVAILABLE",a.getStatus());
+        verify(notifications,times(1)).trade(NotificationType.TRADE_CANCELLED,20,10,81L);verifyNoInteractions(transfers);
+    }
+    @Test void recipientCannotCancel() {
+        trade();status(HttpStatus.FORBIDDEN,()->service.rejectTrade(20,81L,true));verifyNoInteractions(transfers,notifications);
+    }
     @Test void expiredTradeCannotBeAccepted() {
-        Trade t=trade(); t.setExpiresAt(Instant.now().minusSeconds(1));
-        ResponseStatusException error=assertThrows(ResponseStatusException.class,()->service.acceptTrade(10,81L));
-        assertEquals(HttpStatus.CONFLICT,error.getStatusCode());
-        verifyNoInteractions(transfers);
+        Trade t=trade();t.setExpiresAt(Instant.now().minusSeconds(1));status(HttpStatus.CONFLICT,()->service.acceptTrade(20,81L));verifyNoInteractions(transfers);
     }
-    @Test void recipientCanDeclineBeforeCounterOffer() {
-        Trade t=trade();
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        responseMocks(offered,null,false);
-        TradeResponse r=service.rejectTrade(20,81L,false);
-        assertEquals("DECLINED",r.status());
-        assertEquals("DECLINED",t.getStatus());
-        assertEquals("AVAILABLE",offered.getStatus());
-        verifyNoInteractions(transfers);
+    @Test void unavailableAtAcceptanceKeepsProposalAndReservation() {
+        Trade t=trade();CardInstance a=offered("LOCKED_TRADE"),b=requested("LOCKED_TRADE");
+        status(HttpStatus.CONFLICT,()->service.acceptTrade(20,81L));assertEquals("PENDING",t.getStatus());
+        assertEquals("LOCKED_TRADE",a.getStatus());assertEquals(10,a.getUserId());assertEquals(20,b.getUserId());
+        verify(acceptedCards,never()).save(any());verifyNoInteractions(transfers,notifications);
     }
-
-    @Test void secondCounterOfferIsRejected() {
-        trade();
-        when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(counter()));
-        ResponseStatusException error=assertThrows(ResponseStatusException.class,
-            () -> service.counterTrade(20,81L,202L));
-        assertEquals(HttpStatus.CONFLICT,error.getStatusCode());
-        verifyNoInteractions(transfers);
+    @Test void historicalCounterofferIsNotConsent() {
+        Trade t=trade();when(requests.findByTradeId(81L)).thenReturn(List.of());when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(legacyCounter()));
+        status(HttpStatus.CONFLICT,()->service.acceptTrade(20,81L));assertEquals("PENDING",t.getStatus());verifyNoInteractions(transfers,notifications);
     }
-
-    @Test void expirationUnlocksBothCardsWithoutTransfer() {
-        Trade t=new Trade(10,20,Instant.now().plusSeconds(3600));
-        t.setId(81L);
-        t.setExpiresAt(Instant.now().minusSeconds(1));
-        when(trades.findAll()).thenReturn(List.of(t));
-        when(trades.findForUpdate(81L)).thenReturn(Optional.of(t));
-        CardInstance offered=copy(10,1,101L,"LOCKED_TRADE");
-        CardInstance returned=copy(20,2,202L,"LOCKED_TRADE");
-        when(offers.findByTradeId(81L)).thenReturn(List.of(new OfferedTradeCard(81L,101L)));
-        when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(counter()));
-        when(instances.findById(101L)).thenReturn(Optional.of(offered));
-        when(instances.findById(202L)).thenReturn(Optional.of(returned));
-        service.expire();
-        assertEquals("EXPIRED",t.getStatus());
-        assertEquals("AVAILABLE",offered.getStatus());
-        assertEquals("AVAILABLE",returned.getStatus());
-        verifyNoInteractions(transfers);
+    @Test void expirationReleasesBothLegacyLocksWithoutTransfer() {
+        Trade t=trade();t.setExpiresAt(Instant.now().minusSeconds(1));when(trades.expiredPendingIds(any(Instant.class))).thenReturn(List.of(81L));
+        CardInstance a=offered("LOCKED_TRADE"),b=requested("LOCKED_TRADE");when(requests.findByTradeId(81L)).thenReturn(List.of());when(acceptedCards.findByTradeId(81L)).thenReturn(List.of(legacyCounter()));
+        service.expire();service.expire();assertEquals("EXPIRED",t.getStatus());assertEquals("AVAILABLE",a.getStatus());assertEquals("AVAILABLE",b.getStatus());
+        verify(notifications,times(1)).trade(NotificationType.TRADE_EXPIRED,10,null,81L);verifyNoInteractions(transfers);
     }
-
 }

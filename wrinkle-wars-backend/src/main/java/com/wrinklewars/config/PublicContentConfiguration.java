@@ -41,6 +41,26 @@ public class PublicContentConfiguration {
      pages.save(new StaticPage(marker,"FAQ registration update","BE-94 registration update completed"));
    }catch(IOException ex){throw new IllegalStateException("Could not apply the registration FAQ update",ex);}
  });}
+ /** Updates unedited trade FAQs once, including group labels, without restoring withdrawals. */
+ @Bean @Order(42) CommandLineRunner tradeFaqUpdate(StaticPageRepository pages,org.springframework.transaction.PlatformTransactionManager tx){return args->new TransactionTemplate(tx).executeWithoutResult(status->{
+   final String marker="ww-faq-be95-trades";
+   if(pages.findBySlug(marker).isPresent())return;
+   try {
+     var current=readFaqRows("faq-original.tsv");
+     for(var entry:readFaqRows("faq-be95-previous.tsv").entrySet()) {
+       String slug=entry.getKey();FaqRow previous=entry.getValue();FaqRow next=java.util.Objects.requireNonNull(current.get(slug));
+       var existing=pages.findBySlugForUpdate(slug);
+       if(existing.isEmpty())continue;
+       StaticPage p=existing.get();if(next.matches(p))continue;
+       if(!previous.matches(p)||!java.util.Objects.equals(p.getCreatedAt(),p.getUpdatedAt())||p.getPublishAt()!=null||p.getExpireAt()!=null) {
+         System.getLogger(PublicContentConfiguration.class.getName()).log(System.Logger.Level.WARNING,"Trade FAQ left unchanged; staff review required: {0}",slug);
+         continue;
+       }
+       p.setTitle(next.title());p.setContent(next.content());p.setMetaDescription(next.group());p.setUpdatedAt(java.time.Instant.now());pages.save(p);
+     }
+     pages.save(new StaticPage(marker,"FAQ trade update","BE-95 trade update completed"));
+   }catch(IOException ex){throw new IllegalStateException("Could not apply the trade FAQ update",ex);}
+ });}
  private record FaqRow(String title,String content,String group) {
    boolean matches(StaticPage p){return java.util.Objects.equals(title,p.getTitle())&&java.util.Objects.equals(content,p.getContent())&&java.util.Objects.equals(group,p.getMetaDescription());}
  }
