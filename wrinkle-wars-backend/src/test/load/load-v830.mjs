@@ -43,9 +43,9 @@ async function worker(stage,workerId,metrics){
    const value=text?JSON.parse(text):null;metrics.push({ms:performance.now()-start,ok:true});return value;
   }catch(e){metrics.push({ms:performance.now()-start,ok:false});throw e}
  }
- const policy=await request('/api/auth/policy-version');csrf=(await request('/api/auth/csrf')).token;
+ csrf=(await request('/api/auth/csrf')).token;
  const key=`load_${stage}_${workerId}_${randomUUID().replaceAll('-','').slice(0,14)}`;
- await request('/api/auth/register','POST',{email:`${key}@example.org`,displayName:key,name:'Load',surname:'Fixture',password:`Test${randomUUID()}A1`,privacyRead:true,dataProcessingAccepted:true,policyVersion:policy.version});
+ await request('/api/auth/register','POST',{email:`${key}@example.org`,displayName:key,name:'Load',surname:'Fixture',password:`Test${randomUUID()}A1`});
  csrf=(await request('/api/auth/csrf')).token;
  const packs=await request('/api/inventory/packs');assert.ok(packs.length>=3);
  const cards=await request(`/api/inventory/packs/${packs[0].id}/open`,'POST');assert.equal(cards.length,5);
@@ -64,5 +64,5 @@ for(const concurrency of [2,5,10]){
  console.log(JSON.stringify({concurrency,requests:metrics.length,errors,failedWorkers:failedWorkers.length,seconds:+duration.toFixed(2),requestsPerSecond:+(metrics.length/duration).toFixed(2),p50Ms:percentile(.5),p95Ms:percentile(.95),maxMs:percentile(1)}));
  for(const x of failedWorkers)console.error(String(x.reason?.message||x.reason));
 }
-console.log(JSON.stringify({summary:true,requests:totalRequests,errors:totalRequestErrors,failedWorkers:totalFailedWorkers,expectedRequests:323}));
-if(totalErrors||totalRequests!==323)process.exitCode=1;
+console.log(JSON.stringify({summary:true,requests:totalRequests,errors:totalRequestErrors,failedWorkers:totalFailedWorkers,expectedRequests:306}));
+if(totalErrors||totalRequests!==306)process.exitCode=1;

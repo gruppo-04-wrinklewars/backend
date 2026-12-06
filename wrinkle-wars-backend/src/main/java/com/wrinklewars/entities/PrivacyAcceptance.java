@@ -1,7 +1,7 @@
 package com.wrinklewars.entities;
 import jakarta.persistence.*;
 import java.time.Instant;
-/** Immutable evidence of the policy shown during registration. */
+/** Historical evidence of policy acknowledgements recorded before registration no longer required them. */
 @Entity @Table(name="privacy_acceptances", uniqueConstraints=@UniqueConstraint(name="uq_privacy_user", columnNames="user_id"))
 @org.hibernate.annotations.Check(constraints="privacy_read = true AND data_processing_accepted = true")
 public class PrivacyAcceptance {

@@ -32,7 +32,7 @@ class ShopConcurrencyPostgresTest {
     @Autowired CardPackRepository packCatalog;
     private UserAccount register() {
         String key="race_"+UUID.randomUUID().toString().replace("-","");
-        return auth.register(key+"@example.org",key,"Test","Player","TestPassword123!",true,true,AuthService.PRIVACY_POLICY_VERSION);
+        return auth.register(key+"@example.org",key,"Test","Player","TestPassword123!");
     }
     private List<Boolean> race(Callable<Boolean> operation) throws Exception {
         CountDownLatch ready=new CountDownLatch(2),start=new CountDownLatch(1);

@@ -12,9 +12,13 @@ Java 21 / Spring Boot 4.1.2 / PostgreSQL 17 backend. See the [integration reposi
 
 This repository's Compose stack starts only the backend and PostgreSQL. It mounts the staff file read-only; passwords are not baked into the image. `docker compose down` preserves data; `down -v` deletes it. Do not use local Compose in production.
 
+## Player registration
+
+`POST /api/auth/register` accepts `email`, `displayName`, optional `name` and `surname`, and `password`. Obtain a CSRF token first; a successful registration creates an authenticated session, 15 distinct elder cards, the Starter del Tramonto deck and three unopened MEMORIES packs. Policy acknowledgement fields and the policy-version endpoint are no longer part of registration. Privacy information, cookie preferences and historical acknowledgement records remain available. Frontend changes are tracked separately.
+
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 144 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 150 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 

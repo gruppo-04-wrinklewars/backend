@@ -40,7 +40,7 @@ class BackofficeManagementPostgresTest {
 
     private UserAccount player(String role) {
         String key="v822_"+UUID.randomUUID().toString().replace("-", "");
-        UserAccount user=auth.register(key+"@example.org",key,"Test","Player","LocalTest123!",true,true,AuthService.PRIVACY_POLICY_VERSION);
+        UserAccount user=auth.register(key+"@example.org",key,"Test","Player","LocalTest123!");
         user.setRoleId(roleId(role)); return users.saveAndFlush(user);
     }
     private int roleId(String name){return roles.findByNameIgnoreCase(name).orElseThrow().getId();}

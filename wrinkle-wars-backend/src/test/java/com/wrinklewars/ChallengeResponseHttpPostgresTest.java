@@ -32,7 +32,7 @@ class ChallengeResponseHttpPostgresTest {
     @Autowired ChallengeRepository challenges;
     UserAccount player() {
         String key="challenge_date_"+UUID.randomUUID().toString().replace("-", "");
-        return auth.register(key+"@example.org",key,"Test","Player","LocalTest123!",true,true,AuthService.PRIVACY_POLICY_VERSION);
+        return auth.register(key+"@example.org",key,"Test","Player","LocalTest123!");
     }
     MockHttpSession session(UserAccount u) {
         var s=new MockHttpSession();s.setAttribute(SessionIdentityService.KEY,u.getId());s.setAttribute(SessionIdentityService.STAMP,SessionIdentityService.stamp(u));return s;

@@ -18,8 +18,6 @@ public class AuthenticationController {
     private final AuthService auth;
     private final SessionIdentityService sessionIdentity;
     public AuthenticationController(AuthService auth,SessionIdentityService sessionIdentity) {this.auth=auth;this.sessionIdentity=sessionIdentity;}
-    @GetMapping("/policy-version")
-    public java.util.Map<String,String> policyVersion(){return java.util.Map.of("version",AuthService.PRIVACY_POLICY_VERSION);}
     /**
      * Returns the session-backed CSRF token for subsequent protected requests.
      */
@@ -34,8 +32,7 @@ public class AuthenticationController {
      */
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegistrationRequest payload,HttpServletRequest req) {
-        UserAccount user=auth.register(payload.email(),payload.displayName(),payload.name(),payload.surname(),payload.password(),
-            payload.privacyRead(),payload.dataProcessingAccepted(),payload.policyVersion());
+        UserAccount user=auth.register(payload.email(),payload.displayName(),payload.name(),payload.surname(),payload.password());
         login(req,user);return AuthResponse.from(user);
     }
     /**

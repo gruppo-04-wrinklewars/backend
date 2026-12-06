@@ -40,7 +40,7 @@ class BackofficeV830HttpPostgresTest {
  @Autowired BackofficeStatisticsService statistics;
  MockMvc mvc;
  @BeforeEach void setup(){mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();}
- UserAccount player(String role){String key="http_"+UUID.randomUUID().toString().replace("-","");UserAccount u=auth.register(key+"@example.org",key,"Test","Player","LocalTest123!",true,true,AuthService.PRIVACY_POLICY_VERSION);u.setRoleId(roles.findByNameIgnoreCase(role).orElseThrow().getId());return users.saveAndFlush(u);}
+ UserAccount player(String role){String key="http_"+UUID.randomUUID().toString().replace("-","");UserAccount u=auth.register(key+"@example.org",key,"Test","Player","LocalTest123!");u.setRoleId(roles.findByNameIgnoreCase(role).orElseThrow().getId());return users.saveAndFlush(u);}
  MockHttpSession session(UserAccount u){var s=new MockHttpSession();s.setAttribute(SessionIdentityService.KEY,u.getId());s.setAttribute(SessionIdentityService.STAMP,SessionIdentityService.stamp(u));return s;}
  String window(){return "{\"endsAt\":\""+Instant.now().plusSeconds(120)+"\",\"message\":\"Manutenzione di prova\"}";}
  @Test void privateDashboardRequiresAuthentication() throws Exception {mvc.perform(get("/api/backoffice/dashboard")).andExpect(status().isUnauthorized());}
