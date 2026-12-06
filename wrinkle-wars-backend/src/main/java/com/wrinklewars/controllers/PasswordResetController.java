@@ -1,4 +1,5 @@
 package com.wrinklewars.controllers;
+import com.wrinklewars.dto.PlayerApiContracts.MessageResponse;
 
 import com.wrinklewars.services.PasswordResetDispatcher;
 import com.wrinklewars.services.PasswordResetService;
@@ -26,9 +27,9 @@ public class PasswordResetController {
     /** Returns the same response for eligible, unknown and unavailable accounts. */
     @PostMapping("/forgot-password")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public Map<String,String> forgot(@Valid @RequestBody ForgotRequest body, HttpServletRequest req) {
+    public MessageResponse forgot(@Valid @RequestBody ForgotRequest body, HttpServletRequest req) {
         dispatcher.request(body.email(), req.getRemoteAddr());
-        return Map.of("message", "Se l'account è idoneo, riceverai un'email di recupero.");
+        return new MessageResponse("Se l'account è idoneo, riceverai un'email di recupero.");
     }
     /** Consumes the single-use token without authenticating the caller automatically. */
     @PostMapping("/reset-password")

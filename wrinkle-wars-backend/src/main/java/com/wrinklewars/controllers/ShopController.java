@@ -26,8 +26,8 @@ public class ShopController {
         String code=shopService.packs().stream().filter(p -> id.equals(p.id())).findFirst().orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Pacchetto non trovato")).code();
         return shopService.purchase(sessionIdentity.require(request).getId(),code);
     }
-    @PostMapping("/shop/purchase") public PurchaseResult buyLegacy(@RequestBody Map<String,String> request,HttpServletRequest http) {
-        return shopService.purchase(sessionIdentity.require(http).getId(),request.get("pack"));
+    @PostMapping("/shop/purchase") public PurchaseResult buyLegacy(@RequestBody PackPurchaseRequest request,HttpServletRequest http) {
+        return shopService.purchase(sessionIdentity.require(http).getId(),request.pack());
     }
     @GetMapping("/shop/packs") public List<PackData> packsLegacy() {return packs();}
     @GetMapping("/inventory/packs") public List<PurchaseResult> inventory(HttpServletRequest request) {

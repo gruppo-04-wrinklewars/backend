@@ -1,4 +1,5 @@
 package com.wrinklewars.controllers;
+import static com.wrinklewars.dto.PlayerApiContracts.*;
 import com.wrinklewars.security.*;
 import com.wrinklewars.dto.*;
 import com.wrinklewars.entities.*;
@@ -45,24 +46,24 @@ public class SocialController {
         if(!currentId.equals(s.getChallengerId())&&!currentId.equals(s.getOpponentId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return social.challengeResponse(s);
     }
-    @GetMapping("/challenges/{id}/progress") public Map<String,Object> progress(@PathVariable Long id,HttpServletRequest request) {
-        return social.battleProgress(current.require(request).getId(),id);
+    @GetMapping("/challenges/{id}/progress") public BattleProgress progress(@PathVariable Long id,HttpServletRequest request) {
+        return BattleProgress.from(social.battleProgress(current.require(request).getId(),id));
     }
-    @PostMapping("/challenges") public ChallengeResponse send(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
-        if(payload.get("mode")!=null&&!"BASE".equalsIgnoreCase(payload.get("mode").toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
-        return social.sendChallenge(current.require(request).getId(),integer(payload.get("recipientId")),longVal(payload.get("deckId")));
+    @PostMapping("/challenges") public ChallengeResponse send(@RequestBody ChallengeRequest payload,HttpServletRequest request) {
+        if(payload.mode()!=null&&!"BASE".equalsIgnoreCase(payload.mode().toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
+        return social.sendChallenge(current.require(request).getId(),integer(payload.recipientId()),longVal(payload.deckId()));
     }
-    @PostMapping("/challenges/automatic") public ChallengeResponse automatic(@RequestBody Map<String,Object> payload,HttpServletRequest request) {
-        if(payload.get("mode")!=null&&!"BASE".equalsIgnoreCase(payload.get("mode").toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
-        return matchmaking.send(current.require(request).getId(),longVal(payload.get("deckId")));
+    @PostMapping("/challenges/automatic") public ChallengeResponse automatic(@RequestBody AutomaticChallengeRequest payload,HttpServletRequest request) {
+        if(payload.mode()!=null&&!"BASE".equalsIgnoreCase(payload.mode().toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
+        return matchmaking.send(current.require(request).getId(),longVal(payload.deckId()));
     }
     @PostMapping({"/challenges/{id}/reject","/challenges/{id}/decline"})
     public ChallengeResponse reject(@PathVariable Long id,HttpServletRequest request) {return social.rejectChallenge(current.require(request).getId(),id,false);}
     @PostMapping("/challenges/{id}/cancel") public ChallengeResponse cancel(@PathVariable Long id,HttpServletRequest request) {
         return social.rejectChallenge(current.require(request).getId(),id,true);
     }
-    @PostMapping("/challenges/{id}/accept") public ChallengeResponse accept(@PathVariable Long id,@RequestBody Map<String,Object> payload,HttpServletRequest request) {
-        return social.acceptChallenge(current.require(request).getId(),id,longVal(payload.get("deckId")));
+    @PostMapping("/challenges/{id}/accept") public ChallengeResponse accept(@PathVariable Long id,@RequestBody ChallengeAcceptRequest payload,HttpServletRequest request) {
+        return social.acceptChallenge(current.require(request).getId(),id,longVal(payload.deckId()));
     }
     /** Lists exchangeable quantities; only the owner receives a physical instance identifier. */
     @io.swagger.v3.oas.annotations.Operation(summary="Consult available trade cards", description="Authenticated active players only. Other players expose cardId and quantity; instanceId is omitted. Own cards include an eligible instanceId. Availability is advisory and does not reserve cards.")

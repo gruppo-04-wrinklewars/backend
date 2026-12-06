@@ -12,6 +12,7 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 public class JacksonConfiguration {
     @Bean
     ObjectMapper objectMapper() {
-        return Jackson2ObjectMapperBuilder.json().build();
+        return Jackson2ObjectMapperBuilder.json()
+            .featuresToDisable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
     }
 }

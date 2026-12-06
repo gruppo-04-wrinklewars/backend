@@ -175,11 +175,11 @@ class BackofficeManagementPostgresTest {
         var row=admin.publication(dev.getId(),null,Map.of("kind","faq","title","Domanda test","content","Risposta test"));
         int id=id(row);admin.publication(dev.getId(),id,Map.of("kind","faq","title","Domanda test","content","Risposta modificata"));
         assertEquals("Risposta modificata",publications.findById(id).orElseThrow().getContent());
-        assertTrue(publicContent.publications().stream().anyMatch(p->Objects.equals(p.get("id"),id)&&"Risposta modificata".equals(p.get("content"))));
+        assertTrue(publicContent.publications().stream().anyMatch(p->Objects.equals(p.id(),id)&&"Risposta modificata".equals(p.content())));
         admin.withdrawPublication(dev.getId(),id);assertTrue(publications.findById(id).isEmpty());
-        assertTrue(publicContent.publications().stream().noneMatch(p->Objects.equals(p.get("id"),id)));
+        assertTrue(publicContent.publications().stream().noneMatch(p->Objects.equals(p.id(),id)));
         int announcement=id(admin.publication(dev.getId(),null,Map.of("kind","annuncio","title","Annuncio test","content","Novità test")));
-        assertTrue(publicContent.publications().stream().anyMatch(p->Objects.equals(p.get("id"),announcement)&&"annuncio".equals(p.get("kind"))));
+        assertTrue(publicContent.publications().stream().anyMatch(p->Objects.equals(p.id(),announcement)&&"annuncio".equals(p.kind())));
         admin.withdrawPublication(dev.getId(),announcement);
     }
     @Test void retiredElderIsNeverExtractedFromExistingPacks() {

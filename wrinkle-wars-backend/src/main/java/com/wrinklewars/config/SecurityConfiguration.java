@@ -23,7 +23,7 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
             .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable())
             .exceptionHandling(errors -> errors.accessDeniedHandler((request,response,exception) -> {
-                response.setStatus(403); response.setContentType("application/problem+json");
+                response.setStatus(403); response.setCharacterEncoding("UTF-8"); response.setContentType("application/problem+json");
                 response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Accesso negato o token CSRF non valido\"}");
             }));
         return http.build();

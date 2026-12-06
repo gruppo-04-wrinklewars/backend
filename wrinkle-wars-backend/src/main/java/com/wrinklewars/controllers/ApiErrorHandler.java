@@ -1,5 +1,6 @@
 package com.wrinklewars.controllers;
 
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -16,25 +17,42 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Friendly API errors without exposing stack traces or SQL. */
 @RestControllerAdvice
+@Order(-1) // Run before Spring Boot's default problem-details advice (order 0).
 public class ApiErrorHandler {
+    /** Explicit RFC-compatible wire representation, including the default type URI. */
+    @io.swagger.v3.oas.annotations.media.Schema(name="ApiProblem")
+    public record ApiProblem(String type, String title, int status, String detail) {}
+
+    /** Keep the HTTP status and problem body consistent across JSON converters. */
+    private static ResponseEntity<ApiProblem> response(ProblemDetail detail) {
+        return ResponseEntity.status(detail.getStatus())
+            .contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON)
+            .body(new ApiProblem("about:blank", detail.getTitle(), detail.getStatus(), detail.getDetail()));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ProblemDetail> error(ResponseStatusException ex) {
+    public ResponseEntity<ApiProblem> error(ResponseStatusException ex) {
         var detail = ProblemDetail.forStatusAndDetail(ex.getStatusCode(),
             ex.getReason() == null ? "Operazione non consentita" : ex.getReason());
-        return ResponseEntity.status(ex.getStatusCode()).body(detail);
+        return response(detail);
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class,MissingServletRequestParameterException.class,jakarta.validation.ConstraintViolationException.class})
-    public ResponseEntity<ProblemDetail> invalid(Exception ex) {
-        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Dati della richiesta non validi"));
+    public ResponseEntity<ApiProblem> invalid(Exception ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Dati della richiesta non validi"));
     }
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ProblemDetail> integrity(DataIntegrityViolationException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Operazione incompatibile con i vincoli dei dati"));
+    public ResponseEntity<ApiProblem> integrity(DataIntegrityViolationException ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Operazione incompatibile con i vincoli dei dati"));
     }
     @ExceptionHandler({OptimisticLockingFailureException.class,PessimisticLockingFailureException.class})
-    public ResponseEntity<ProblemDetail> conflict(Exception ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(ProblemDetail.forStatusAndDetail(
+    public ResponseEntity<ApiProblem> conflict(Exception ex) {
+        return response(ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "Questa operazione è stata aggiornata da un'altra richiesta. Ricarica l'elenco e riprova."));
+    }
+    /** Unmapped HTTP resources have the same localized error contract. */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiProblem> missingResource(Exception ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,"Risorsa non trovata"));
     }
 }

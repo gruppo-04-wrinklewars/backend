@@ -1,0 +1,44 @@
+# HTTP contracts (BE-84 — group A)
+
+OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swagger-ui.html`. This is the API contract version, not a change to the Maven artifact or a deployment. All fixed public and player endpoints use explicit DTOs at the HTTP boundary. Internal game service maps, archived engine logs and audit snapshots are not public schemas; this group does not change calculations or persistence. Existing JSON property names and aliases remain until their dedicated tasks. Backoffice DTOs and archive metadata/envelopes remain group B; BE-84 is not complete until that group is tested and merged.
+
+| Endpoint | Response | Notes |
+| --- | --- | --- |
+| GET /api/profile | AuthResponse | Account fields as before; optional names and avatar timestamp |
+| GET /api/profile/stats | ProfileStats | matches, wins, uniqueCards, catalogSize; existing full history |
+| GET /api/credits | CreditsResponse | credits, rewardedMatchesToday, maxRewardedMatches |
+| GET /api/streak | StreakResponse | streak |
+| GET /api/dashboard | DashboardResponse | user, streak, unopenedPacks, matches, trades, credits, rewardedMatchesToday; existing maximum five history rows; no raw Trade entity |
+| GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE enabled, AILMENTS disabled |
+| POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; existing validation behavior |
+| GET /api/battles/history, /api/matches | MatchResponse[] | Existing summary shape including historyJson until BE-88/93 |
+| GET /api/matches/{id} | MatchResponse | Existing historyJson string, winnerId nullable, createdAt denotes completion |
+| GET /api/challenges/{id}/progress | RunningBattleProgress or CompletedBattleProgress | Only elapsed turns and rounds; final outcome, winnerId and reason absent before completion |
+| GET/PUT /api/privacy/cookies | CookieResponse | necessary, analytics, marketing, recorded |
+| GET /api/privacy/consents | ConsentResponse[] | id, necessary, analytics, marketing, action, policyVersion, date |
+| POST /api/support/messages | SupportReceipt | ticketId, status, createdAt |
+| GET /api/support/messages | SupportItem[] | id, type, subject, message, status, createdAt; owner scoped |
+| GET /api/support/messages/{id}/replies | SupportReply[] | id, text, createdAt, authorId; owner scoped |
+| GET /api/public/maintenance, PUT /api/backoffice/maintenance | MaintenanceResponse | active, scheduled; startsAt, endsAt, message omitted when no window exists |
+| GET /api/public/publications | PublicationResponse[] | id, kind, title, content, group; existing ordering |
+| GET /api/auth/csrf | CsrfResponse | token |
+| POST /api/auth/forgot-password | MessageResponse | 202, generic recovery message |
+
+Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, legacy pack purchase, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
+
+## Wire values and formats
+
+- Faction: WISE, GRUMBLERS, NOSTALGIC, FORGETFUL. Rarity: PORCELAIN, SILVER, GOLD, DIAMOND. These are also the only map keys in rules rarityLimits and copyLimits; existing values are revised separately in BE-89. Type: ELDER, CONSUMABLE. Consumables have null faction, rarity, atk, hp and weight. Seeded category names are Rimedi della nonna, Imprevisti, Cimeli di famiglia (existing database names, not newly invented codes). Pack rarities currently includes the actual rarity or consumable category names repeated per copy; BE-89 will refine this representation.
+- Mode: BASE, AILMENTS. Challenge response status: PENDING, IN_PROGRESS (virtual), ACCEPTED (completed), DECLINED, CANCELLED, EXPIRED. Progress status: IN_PROGRESS, COMPLETED. Outcome: VITTORIA, PAREGGIO, SCONFITTA. End reason: HOUSE_POINTS_ZERO, DECK_EXHAUSTED, TURN_LIMIT. Winner may be null for a draw or an erased account; outcome remains authoritative. Legacy stored turn/round fields that were absent are not invented.
+- Trade status: PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED; COUNTER_OFFERED legacy only in TradeResponse. DashboardTrade keeps the existing persisted status and participant IDs/timestamps; BE-88 will standardize the dashboard history with the full participant DTO. Physical identifiers remain private under BE-90/95. Deleted participant IDs are null; name is Account eliminato; deactivated nicknames are retained.
+- Pack model code is a dynamic string, not an enum. MEMORIES, MEDALS, RELICS, DRAWER are seeded examples. Purchase status: UNOPENED, OPENED; inventory is unopened only. Publication kind: faq, annuncio (existing lowercase wire values); publication lifecycle: PROGRAMMATO, PUBBLICATO, SCADUTO. Ticket type: CONTACT, SUPPORT. Ticket status: OPENED, IN_PROGRESS, RESOLVED, CLOSED. Consent action: SALVATO, DECLINED.
+- NotificationType enum is authoritative: CHALLENGE_RECEIVED, CHALLENGE_ACCEPTED, CHALLENGE_DECLINED, CHALLENGE_CANCELLED, CHALLENGE_EXPIRED, BATTLE_COMPLETED, TRADE_RECEIVED, TRADE_COUNTER_OFFERED (historical), TRADE_ACCEPTED, TRADE_DECLINED, TRADE_CANCELLED, TRADE_EXPIRED, ANNOUNCEMENT_PUBLISHED, MAINTENANCE_SCHEDULED. Nullable reference IDs are documented; event keys are not exposed.
+- Timestamps use ISO-8601 UTC strings (e.g. 2026-12-06T12:00:00Z); local business-day calculations continue to use Europe/Rome. UI translations are a frontend concern. Dates, IDs and machine values must not be interpreted as localized display labels.
+
+## Errors and authentication
+
+The HTTP session cookie and session CSRF token remain authoritative. JSON problem responses use `application/problem+json`: type, title, status, detail (safe Italian text), optional instance. Neither database exceptions nor stack traces are exposed. 400 invalid input, 401 missing/revoked session, 403 forbidden operation/CSRF, 404 missing resource, 409 game/data state conflict, 429 existing support/recovery limits, 503 scheduled maintenance. Successful no-content actions return 204 with no body. Existing successful 200/201/202 semantics remain. The OpenAPI customizer explicitly documents relevant codes and uses the ApiProblem schema. HTTP 404 for an unmapped resource or missing match is localized. Existing limits, maintenance rules and other authorization checks remain in their services.
+
+## Scope and next work
+
+Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. Dedicated tasks BE-89, BE-85, BE-88, BE-87, BE-86, BE-91, BE-93 and BE-92 still apply. Group B will complete backoffice fixed responses, dynamic archive envelopes and administrative metadata. No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).

@@ -3,6 +3,7 @@ package com.wrinklewars.dto;
 import com.wrinklewars.entities.Rarity;
 
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * Carries the game rules exposed to clients.
@@ -16,6 +17,6 @@ public record GameRules(
         int maxFactionDenominator,
         int housePoints,
         int maxTurns,
-        Map<Rarity, Integer> rarityLimits,
-        Map<Rarity, Integer> copyLimits) {
+        @Schema(description="Keys: PORCELAIN, SILVER, GOLD, DIAMOND; existing numeric limits, revised separately in BE-89") Map<Rarity, Integer> rarityLimits,
+        @Schema(description="Keys: PORCELAIN, SILVER, GOLD, DIAMOND") Map<Rarity, Integer> copyLimits) {
 }
