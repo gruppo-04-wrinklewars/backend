@@ -1,4 +1,4 @@
-# Catalog artwork (BE-85, group A)
+# Catalog artwork (BE-85)
 
 ## Storage and identifiers
 
@@ -29,8 +29,31 @@ Image writes require a valid session, the current OWNER, ADMIN or DEVELOPER role
 
 ## Seed and remaining work
 
-Group A is the storage and API foundation, not a complete asset migration. The verified frontend ref `d169fcda6ba6757f9f10faf5500c8c4466bf6449` contains 15 card artworks and four pack images. The 65 remaining catalog models lack assets in that repository. Group B will use a verified name/code-to-file manifest and a one-time persistent import marker (so a staff deletion is not silently undone at the next restart). No original artwork is imported by this group. Retro, banners, logos, avatars and icons are excluded. Do not treat BE-85 as complete until that work has been tested. The proxy setting, frontend display integration, deployment configuration and actual production storage budget are not validated here.
+The importer is implemented independently of the real assets. The verified frontend `main` ref `d169fcda6ba6757f9f10faf5500c8c4466bf6449` contains 15 card artworks and four pack images, which the project owner identified as outdated. **Do not import that revision.** The updated set is expected to contain all 65 elder cards; the 15 consumable images and updated pack images must be confirmed separately. Retro, banners, logos, avatars and icons are excluded.
+
+### Prepare from a reviewed frontend revision (no database or frontend writes)
+
+From the backend application directory, with Git and Python 3 available:
+
+```powershell
+git clone --branch main --single-branch https://github.com/gruppo-04-wrinklewars/frontend.git ../frontend-artwork
+# Inspect the committed image set and pin the approved revision.
+$frontendCommit = (git -C ../frontend-artwork rev-parse HEAD).Trim()
+python tools/prepare_catalog_artwork.py --frontend ../frontend-artwork --ref $frontendCommit
+# Only after checking all associations and confirming that the actual files are current:
+python tools/prepare_catalog_artwork.py --frontend ../frontend-artwork --ref $frontendCommit --write
+```
+
+The first invocation only checks; it never creates files. The tool reads Git tree/blob objects, not local modifications, and prints source paths, exact model names, byte counts and SHA-256 digests. It requires all 65 unique elder names from the original CSV. A numeric filename prefix is ignored for identity: the name is authoritative; explicitly defined aliases (for example `Notaio` -> `Notaio Cesare`) are checked against the CSV. Unknown or duplicate names, missing cards, nonregular tracked files, invalid signatures and files over 10 MiB abort preparation without a partial bundle. The tool is not an art-content recognizer: a human still needs to confirm the mappings and artwork revision. Use `--include-packs` in **both** commands only when the four pack images are confirmed current; the Italian filenames map to the exact model codes. The output directory must not already exist. To stage a later enlarged bundle, regenerate it in a fresh checkout after explicitly reviewing/removing the previous bundle; never treat it as a mechanism for replacing staff artwork. No runtime GitHub dependency or automatic remote download is added.
+
+### Packaged seed and restart behavior
+
+`--write` creates `src/main/resources/catalog-artwork/` containing original binary files and `manifest.tsv` with the frontend commit, kind (`ELDER`, `CONSUMABLE` or `PACK`), exact database model name/code, safe local filename and SHA-256. Review and test that directory before committing it. The startup runner (order 15, after catalog initialization) processes the optional classpath manifest; if it is absent, startup performs no import and creates no markers. A present bundle is processed in a single transaction using the model name and subtype, not CSV or filename IDs. The actual persisted ID determines the image foreign key. Files are bounded, checked against the manifest digest, and fully decoded by the existing validator; a missing or invalid required file, unknown/ambiguous model or malformed manifest rolls back the batch. The binary entity is detached after each flush to bound persistence-context memory. Existing or already protected images are not loaded or decoded by the seed. The test profile explicitly disables automatic bundled seed; `ww.catalog-artwork.seed-enabled=false` can also disable it for isolated startup scenarios.
+
+Under the same parent write lock used by staff operations, the seed records internal per-model markers (`ww-catalog-image-card-{id}` or `ww-catalog-image-pack-{id}`) in the existing `static_pages` table, following the established seed-marker convention. No additional schema is required; the markers contain no binary or personal data and are excluded from public FAQ/announcement and backoffice publication reads. A previously existing image or a prior group-A image audit entry is preserved, and all later staff image writes/deletions establish protection in their own transaction (including a deliberate DELETE of an already absent image). Restart never restores a processed or staff-managed image. An old pre-marker deletion with no surviving audit evidence cannot be inferred. Staff can still explicitly upload an image. Import errors do not silently substitute external or obsolete artwork.
+
+**Pending real-artwork validation:** the original bundle is deliberately absent in this change. When the frontend commits the updated 65 images, prepare them, review the manifest and verify actual decoding, storage and binary GETs plus a second startup on an isolated PostgreSQL database before committing the asset bundle. The proxy setting, frontend integration, actual storage budget and deployment remain separate. No operation against a production database is part of this task.
 
 ## Regression
 
-Run `CatalogImageHttpPostgresTest` and the complete isolated PostgreSQL suite. The HTTP tests use real PNG/JPEG generated in memory and a real lossless WebP fixture, not file extension checks. They verify 200/304/404, replacement/deletion, actual type, staff/player/CSRF, upload limits, model ID mapping, no binary catalog entity loads, FK cascade, audit and OpenAPI. MockMvc tests verify the application size guard and configuration; a live servlet/proxy limit test is a separate integration check. Use [TESTING.md](TESTING.md). No user image is used in test fixtures.
+Run `CatalogImageHttpPostgresTest` and the complete isolated PostgreSQL suite. The HTTP tests use real PNG/JPEG generated in memory and a real lossless WebP fixture, not file extension checks. They verify 200/304/404, replacement/deletion, actual type, staff/player/CSRF, upload limits, model ID mapping, no binary catalog entity loads, FK cascade, audit and OpenAPI. MockMvc tests verify the application size guard and configuration; a live servlet/proxy limit test is a separate integration check. Use [TESTING.md](TESTING.md). No user image is used in test fixtures. `CatalogImageSeedPostgresTest` adds 12 tests (including 69 synthetic assets, committed independent invocations, staff replacements and deletions, old audit records and transaction rollback). The eight Python tests use temporary synthetic Git repositories, including rejection of the incomplete 15-card set and verification of the full 65/69-file mapping. See [TESTING.md](TESTING.md).

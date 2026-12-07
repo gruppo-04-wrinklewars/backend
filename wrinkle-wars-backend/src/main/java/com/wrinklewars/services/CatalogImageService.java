@@ -55,6 +55,7 @@ public class CatalogImageService {
         else throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Tipo carta non valido");
         var validated=delete?null:validate(file);
         if(em.find(CardCatalog.class,id,LockModeType.PESSIMISTIC_WRITE)==null)throw missing();
+        CatalogImageSeedService.protect(em,"card",id);
         CardImage row=em.find(CardImage.class,id);var before=metadata(payload(row));
         if(delete){if(row==null)return;em.remove(row);em.flush();audit.record(actor,"DELETE","card_images",id.toString(),before,Map.of());return;}
         if(row==null){row=new CardImage(id,validated.data(),validated.type());em.persist(row);}
@@ -64,6 +65,7 @@ public class CatalogImageService {
     static void changePack(EntityManager em,AuditTrailService audit,int actor,int id,MultipartFile file,boolean delete){
         var validated=delete?null:validate(file);
         if(em.find(CardPack.class,id,LockModeType.PESSIMISTIC_WRITE)==null)throw missing();
+        CatalogImageSeedService.protect(em,"pack",id);
         PackImage row=em.find(PackImage.class,id);var before=metadata(payload(row));
         if(delete){if(row==null)return;em.remove(row);em.flush();audit.record(actor,"DELETE","pack_images",Integer.toString(id),before,Map.of());return;}
         if(row==null){row=new PackImage(id,validated.data(),validated.type());em.persist(row);}

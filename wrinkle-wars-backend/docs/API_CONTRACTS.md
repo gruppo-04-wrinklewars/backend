@@ -35,7 +35,7 @@ Profile edits, password change, account deletion, staff activation, challenge cr
 - NotificationType enum is authoritative: CHALLENGE_RECEIVED, CHALLENGE_ACCEPTED, CHALLENGE_DECLINED, CHALLENGE_CANCELLED, CHALLENGE_EXPIRED, BATTLE_COMPLETED, TRADE_RECEIVED, TRADE_COUNTER_OFFERED (historical), TRADE_ACCEPTED, TRADE_DECLINED, TRADE_CANCELLED, TRADE_EXPIRED, ANNOUNCEMENT_PUBLISHED, MAINTENANCE_SCHEDULED. Nullable reference IDs are documented; event keys are not exposed.
 - Timestamps use ISO-8601 UTC strings (e.g. 2026-12-06T12:00:00Z); local business-day calculations continue to use Europe/Rome. UI translations are a frontend concern. Dates, IDs and machine values must not be interpreted as localized display labels.
 
-Catalog image contracts are specified in [CATALOG_IMAGES.md](CATALOG_IMAGES.md): public binary GET with ETag/304, relative imageUrl or null in model/purchase DTOs, staff multipart PUT and DELETE. Group A does not import original artwork yet.
+Catalog image contracts are specified in [CATALOG_IMAGES.md](CATALOG_IMAGES.md): public binary GET with ETag/304, relative imageUrl or null in model/purchase DTOs, staff multipart PUT and DELETE. An optional reviewed artwork bundle can now be imported at startup; real updated artwork is not yet included.
 
 ## Errors and authentication
 
