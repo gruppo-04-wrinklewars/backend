@@ -142,14 +142,14 @@ class DeckCatalogPackHttpPostgresTest {
         assertEquals(3,model.path("quantity").asInt());assertEquals(2,model.path("availableQuantityForDeck").asInt());
         var item=find(collection,"cardId",String.valueOf(consumable));assertEquals(1,item.path("quantity").asInt());assertEquals(0,item.path("availableQuantityForDeck").asInt());
         var c=tree(mvc.perform(get("/api/cards/"+consumable)));for(String field:List.of("faction","rarity","atk","hp","weight"))assertTrue(c.path(field).isNull(),field);assertTrue(c.path("category").isTextual());assertTrue(c.path("effect").isTextual());assertFalse(c.path("availableForDeck").asBoolean());
-        assertEquals(collection,tree(mvc.perform(get("/api/shop/collection").session(s))));problem(mvc.perform(get("/api/collection")),401);
+        mvc.perform(get("/api/shop/collection").session(s)).andExpect(status().isNotFound());problem(mvc.perform(get("/api/collection")),401);
     }
     private Map<String,Integer> composition(JsonNode pack){var result=new HashMap<String,Integer>();for(var row:pack.path("content"))assertNull(result.put(row.path("kind").asText(),row.path("count").asInt()));return result;}
     private void pack(JsonNode rows,String code,int price,boolean enabled,Map<String,Integer> expected){var p=find(rows,"code",code);assertEquals(price,p.path("price").asInt());assertEquals(enabled,p.path("enabled").asBoolean());assertEquals(expected,composition(p));var expanded=new HashMap<String,Integer>();p.path("rarities").forEach(x->expanded.merge(x.asText(),1,Integer::sum));assertEquals(expected,expanded);}
     @Test void seededPackCompositionAndPricesStayUnchanged() throws Exception {
         var rows=tree(mvc.perform(get("/api/packs")));
         pack(rows,"MEMORIES",100,true,Map.of("PORCELAIN",4,"SILVER",1));pack(rows,"MEDALS",400,true,Map.of("PORCELAIN",2,"SILVER",2,"GOLD",1));pack(rows,"RELICS",1000,true,Map.of("SILVER",2,"GOLD",2,"DIAMOND",1));pack(rows,"DRAWER",100,false,Map.of("Rimedi della nonna",1,"Imprevisti",1,"Cimeli di famiglia",1));
-        assertEquals(rows,tree(mvc.perform(get("/api/shop/packs"))));
+        mvc.perform(get("/api/shop/packs")).andExpect(status().isNotFound());
     }
     @Test void staffDefinedPackCompositionIsReadFromDatabase() throws Exception {
         var staff=player();staff.setRoleId(roles.findByNameIgnoreCase("DEVELOPER").orElseThrow().getId());users.saveAndFlush(staff);
