@@ -38,6 +38,8 @@ A BASE deck has 15–20 elders, maximum weight `90 + 5 * n`, and at most `floor(
 
 `POST /api/packs/{id}/buy` uses a model ID; the legacy `/api/shop/purchase` uses the model code. `PurchaseResult.id` remains the purchased-instance ID (int64); `packId` is the associated pack model ID (int32). They belong to different ID namespaces and may coincidentally have the same number. `GET /api/inventory/packs` returns only the caller's UNOPENED purchases, including the three free initial MEMORIES packs. Opening uses `POST /api/inventory/packs/{id}/open` with the purchase ID, not the model ID; it returns five `CardData` models and removes the opened purchase from this inventory. Existing ownership, insufficient-credit, disabled-mode, already-opened, transaction and lock behavior are unchanged. Retired models remain readable; the existing rules for opening previously obtained packs remain unchanged.
 
+For current card/pack image URLs, binary retrieval and staff uploads see [CATALOG_IMAGES.md](CATALOG_IMAGES.md). Image fields are relative URLs or null, independent of model and purchase identity.
+
 ## Regression and scope
 
 Run `DeckCatalogPackHttpPostgresTest` and the complete isolated PostgreSQL suite, including `ShopConcurrencyPostgresTest` and `Be16To32PostgresTest` for competing purchases/openings, `RewardSlotPolicyTest`, and BE-90/95 trade regressions. See [TESTING.md](TESTING.md). No database migration, production data correction, frontend change, rulebook change or marketing change is part of this task. BE-85 images and BE-92 alias removal remain separate. Verify frontend integration later, especially nullable rarity limits and new fields.

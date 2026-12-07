@@ -56,6 +56,14 @@ public class BackofficeController {
  @PutMapping("/catalog/{kind}/{id}") public CardEdited editCard(@PathVariable String kind,@PathVariable int id,@RequestBody CardEditRequest data,HttpServletRequest req){return CardEdited.from(kind,management.cardEdit(access.require(req).getId(),kind,id,data.values()));}
  @PostMapping("/packs") public PackCreated addPack(@RequestBody PackCreateRequest data,HttpServletRequest req){return PackCreated.from(management.createPack(access.require(req).getId(),data.values()));}
  @PutMapping("/packs/{id}") public PackEdited editPack(@PathVariable int id,@RequestBody PackEditRequest data,HttpServletRequest req){return PackEdited.from(management.packEdit(access.require(req).getId(),id,data.values()));}
+ @PutMapping(value="/catalog/{kind}/{id}/image",consumes=MediaType.MULTIPART_FORM_DATA_VALUE) @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void uploadCardImage(@PathVariable String kind,@PathVariable int id,@RequestPart("image") org.springframework.web.multipart.MultipartFile image,HttpServletRequest req){management.cardImage(access.require(req).getId(),kind,id,image);}
+ @DeleteMapping("/catalog/{kind}/{id}/image") @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void deleteCardImage(@PathVariable String kind,@PathVariable int id,HttpServletRequest req){management.deleteCardImage(access.require(req).getId(),kind,id);}
+ @PutMapping(value="/packs/{id}/image",consumes=MediaType.MULTIPART_FORM_DATA_VALUE) @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void uploadPackImage(@PathVariable int id,@RequestPart("image") org.springframework.web.multipart.MultipartFile image,HttpServletRequest req){management.packImage(access.require(req).getId(),id,image);}
+ @DeleteMapping("/packs/{id}/image") @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void deletePackImage(@PathVariable int id,HttpServletRequest req){management.deletePackImage(access.require(req).getId(),id);}
  @PostMapping("/publications") public PublicationMutation publication(@RequestBody PublicationRequest body,HttpServletRequest req){return PublicationMutation.from(management.publication(access.require(req).getId(),null,body.values()));}
  @PutMapping("/publications/{id}") public PublicationMutation publicationEdit(@PathVariable int id,@RequestBody PublicationRequest body,HttpServletRequest req){return PublicationMutation.from(management.publication(access.require(req).getId(),id,body.values()));}
  @DeleteMapping("/publications/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void withdraw(@PathVariable int id,HttpServletRequest req){management.withdrawPublication(access.require(req).getId(),id);}

@@ -44,11 +44,12 @@ The BE-83 local run and [successful GitHub Actions run 47528307322](https://gith
 | `PlayerApiContractsHttpPostgresTest` | 12 | Checks fixed player/public wire shapes, enum codes, timestamps, strict cookie consent, authorization, problem details, maintenance and OpenAPI. |
 | `BackofficeApiContractsHttpPostgresTest` | 15 | Checks typed backoffice requests/responses, metadata, scope, hierarchy, audit, catalog, packs, publication, tickets, localized protocol errors and OpenAPI. |
 | `DeckCatalogPackHttpPostgresTest` | 14 | Verifies rules, deck IDs and limits, mode consistency, retired/owned catalog, availability, pack quotas and purchase IDs, inventory, ownership and OpenAPI. |
-| **Total** | **217** | **34 versioned test classes** |
+| `CatalogImageHttpPostgresTest` | 14 | Verifies separate BYTEA storage, conditional image GET, upload limits, real WebP decoding, authorization, audit, scalar catalog queries, FK cascade and OpenAPI. |
+| **Total** | **231** | **35 versioned test classes** |
 
 ## Isolation and execution
 
-- Use Java 21, Maven 3.9 and a fresh PostgreSQL 17 database. The regular CI job is `.github/workflows/backend-tests.yml`; it uses a disposable PostgreSQL service, creates a synthetic staff fixture and verifies all 217 tests ran with zero errors, failures and skips. Never point these commands at Render or any real database.
+- Use Java 21, Maven 3.9 and a fresh PostgreSQL 17 database. The regular CI job is `.github/workflows/backend-tests.yml`; it uses a disposable PostgreSQL service, creates a synthetic staff fixture and verifies all 231 tests ran with zero errors, failures and skips. Never point these commands at Render or any real database.
 - `WW_ERASURE_DB_TEST=true` enables erasure and shop concurrency suites; `WW_BE32_DB_TEST=true` enables the other opt-in PostgreSQL suites. The test profile defaults to an in-memory H2 database for application context testing, but the CI invocation explicitly overrides it with isolated PostgreSQL. Do not equate the default H2 smoke check with the full PostgreSQL regression.
 - For the CI-equivalent invocation, set both flags, the isolated JDBC URL, username and temporary password, `spring.jpa.hibernate.ddl-auto=update`, `spring.jpa.properties.hibernate.hbm2ddl.halt_on_error=true`, `spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect` and `ww.notifications.scan-ms=3600000`. The longer scan interval prevents background notification processing from interfering with explicit test scenarios. Run `mvn -B clean test '-Dtest=*,!StaffBootstrapCredentialsTest'` with those settings. Reports: `target/surefire-reports/TEST-*.xml`.
 - Transactional integration tests roll back changes where declared. Other integration cases exercise real independent transactions, use synthetic unique accounts, and clean up where required. The disposable database is destroyed after the entire run. Never assume a test rollback makes a production run safe.

@@ -79,6 +79,8 @@ import org.springframework.web.server.ResponseStatusException;
  public Map<String,Object> row(Object obj){Map<String,Object> result=new LinkedHashMap<>();
   for(Field f:fields(obj.getClass())){if("unsupported".equals(kind(f.getType())))continue;
    Object v=value(obj,f);result.put(f.getName(),v==null?null:v instanceof java.time.temporal.TemporalAccessor?v.toString():v);}
+  if(obj instanceof CardCatalog c)result.put("imageUrl",CatalogImageService.cardUrl(em,c.getId()));
+  if(obj instanceof CardPack p)result.put("imageUrl",CatalogImageService.packUrl(em,p.getId()));
   return result;
  }
  private record Filter(String where,Map<String,Object> values) {}
@@ -156,7 +158,7 @@ import org.springframework.web.server.ResponseStatusException;
    for(var bean:data){var r=displayRow(bean,operator);csv.append(String.join(",",columns.stream().map(k->BackofficeQueryService.cell(r.get(k))).toList())).append("\r\n");}
    return csv.toString();
  }
- private void enrichCard(Map<String,Object> row,Integer id){CardCatalog c=em.find(CardCatalog.class,id);if(c!=null){row.put("name",c.getName());row.put("imageUrl",c.getImageUrl());row.put("description",c.getDescription());}}
+ private void enrichCard(Map<String,Object> row,Integer id){CardCatalog c=em.find(CardCatalog.class,id);if(c!=null){row.put("name",c.getName());row.put("imageUrl",CatalogImageService.cardUrl(em,id));row.put("description",c.getDescription());}}
  /** Hierarchy also applies to ticket ownership. */
  private int rank(Integer roleId) {
    if (roleId == null) return -1;
