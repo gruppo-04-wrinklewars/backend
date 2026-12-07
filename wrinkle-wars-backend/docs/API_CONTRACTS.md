@@ -1,6 +1,6 @@
 # HTTP contracts (BE-84 — group A)
 
-OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swagger-ui.html`. This is the API contract version, not a change to the Maven artifact or a deployment. All fixed public and player endpoints use explicit DTOs at the HTTP boundary. Internal game service maps, archived engine logs and audit snapshots are not public schemas; this group does not change calculations or persistence. Existing JSON property names and aliases remain until their dedicated tasks. Backoffice DTOs and archive metadata/envelopes remain group B; BE-84 is not complete until that group is tested and merged.
+OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swagger-ui.html`. This is the API contract version, not a change to the Maven artifact or a deployment. All fixed public and player endpoints use explicit DTOs at the HTTP boundary. Internal game service maps, archived engine logs and audit snapshots are not public schemas; this group does not change calculations or persistence. Existing JSON property names and aliases remain until their dedicated tasks. Administrative DTOs and archive metadata/envelopes are documented in [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md).
 
 | Endpoint | Response | Notes |
 | --- | --- | --- |
@@ -41,4 +41,4 @@ The HTTP session cookie and session CSRF token remain authoritative. JSON proble
 
 ## Scope and next work
 
-Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. Dedicated tasks BE-89, BE-85, BE-88, BE-87, BE-86, BE-91, BE-93 and BE-92 still apply. Group B will complete backoffice fixed responses, dynamic archive envelopes and administrative metadata. No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
+Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. Dedicated tasks BE-89, BE-85, BE-88, BE-87, BE-86, BE-91, BE-93 and BE-92 still apply. Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
