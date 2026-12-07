@@ -7,3 +7,7 @@ frontend
 # Never send local staff secrets or credential assertions to the build context
 **/STAFF-CREDENTIALS.txt
 **/StaffBootstrapCredentialsTest.java
+
+# Never send local provider settings or secrets to the build context
+**/.env
+**/.env.*
