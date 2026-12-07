@@ -19,9 +19,9 @@ import org.springframework.context.annotation.Configuration;
 /** Documents the established error/status contract while preserving generated success DTO schemas. */
 @Configuration
 public class PlayerOpenApiConfiguration {
-    private static final Map<Integer,String> ERRORS=Map.of(400,"Invalid request",401,"Authentication required or session revoked",
-        403,"Forbidden operation or invalid CSRF token",404,"Resource not found",405,"Method not allowed",406,"Response format unavailable",
-        409,"Conflict with game or account state",415,"Unsupported request media type",429,"Request limit exceeded",503,"Maintenance active");
+    private static final Map<Integer,String> ERRORS=Map.ofEntries(Map.entry(400,"Invalid request"),Map.entry(401,"Authentication required or session revoked"),
+        Map.entry(403,"Forbidden operation or invalid CSRF token"),Map.entry(404,"Resource not found"),Map.entry(405,"Method not allowed"),Map.entry(406,"Response format unavailable"),
+        Map.entry(409,"Conflict with game or account state"),Map.entry(413,"Upload too large"),Map.entry(415,"Unsupported request media type"),Map.entry(429,"Request limit exceeded"),Map.entry(503,"Service temporarily unavailable"));
     @Bean OpenApiCustomizer playerErrors() {return api -> {
         if(api.getComponents()==null)api.setComponents(new Components());
         var problem=new ObjectSchema().description("Problem detail; detail is a safe Italian message. Instance is optional.")
@@ -49,6 +49,7 @@ public class PlayerOpenApiConfiguration {
                 for(int status:ERRORS.keySet())if(op.getResponses().containsKey(Integer.toString(status)))error(op,status);
                 error(op,405); error(op,406);
                 var empty=op.getResponses().get("204");if(empty!=null)empty.setContent(null);
+                var unchanged=op.getResponses().get("304");if(unchanged!=null)unchanged.setContent(null);
             }});
             for(Operation op:java.util.Arrays.asList(item.getPost(),item.getPut(),item.getPatch(),item.getDelete()))if(op!=null&&op.getRequestBody()!=null)error(op,415);
         });
@@ -72,6 +73,11 @@ public class PlayerOpenApiConfiguration {
         for(String path:java.util.List.of("/api/trades","/api/trades/{id}/accept","/api/challenges","/api/challenges/automatic","/api/challenges/{id}/accept","/api/packs/{id}/buy","/api/shop/purchase","/api/inventory/packs/{id}/open","/api/decks"))add(api.getPaths().get(path),"post",400,401,403,404,409,503);
         add(api.getPaths().get("/api/decks/validate"),"post",400,401,403,409);
         add(api.getPaths().get("/api/cards"),"get",400);
+        for(String path:java.util.List.of("/api/images/cards/{id}","/api/images/packs/{id}"))add(api.getPaths().get(path),"get",400,404);
+        for(String path:java.util.List.of("/api/backoffice/catalog/{kind}/{id}/image","/api/backoffice/packs/{id}/image")){
+            add(api.getPaths().get(path),"put",400,401,403,404,409,413,415,503);
+            add(api.getPaths().get(path),"delete",400,401,403,404,409);
+        }
         for(String verb:java.util.List.of("put","patch","delete"))add(api.getPaths().get("/api/decks/{id}"),verb,400,401,403,404,409,503);
         for(String path:java.util.List.of("/api/trades/{id}/reject","/api/trades/{id}/decline","/api/trades/{id}/cancel","/api/challenges/{id}/reject","/api/challenges/{id}/decline","/api/challenges/{id}/cancel"))add(api.getPaths().get(path),"post",400,401,403,404,409);
         add(api.getPaths().get("/api/backoffice/maintenance"),"put",400,401,403,409);

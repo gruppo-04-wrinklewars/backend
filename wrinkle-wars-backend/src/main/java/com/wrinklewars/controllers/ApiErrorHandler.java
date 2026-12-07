@@ -41,7 +41,7 @@ public class ApiErrorHandler {
         return response(detail,ex.getHeaders());
     }
 
-    @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class,MissingServletRequestParameterException.class,jakarta.validation.ConstraintViolationException.class})
+    @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class,MissingServletRequestParameterException.class,org.springframework.web.multipart.support.MissingServletRequestPartException.class,jakarta.validation.ConstraintViolationException.class})
     public ResponseEntity<ApiProblem> invalid(Exception ex) {
         return response(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Dati della richiesta non validi"));
     }
@@ -53,6 +53,10 @@ public class ApiErrorHandler {
     public ResponseEntity<ApiProblem> conflict(Exception ex) {
         return response(ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "Questa operazione è stata aggiornata da un'altra richiesta. Ricarica l'elenco e riprova."));
+    }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiProblem> uploadTooLarge(Exception ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(413),"Caricamento oltre il limite consentito"));
     }
     /** Preserve protocol headers (Allow/Accept/Accept-Patch) and localize residual MVC errors. */
     @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)

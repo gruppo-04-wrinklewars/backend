@@ -145,7 +145,7 @@ class BackofficeManagementPostgresTest {
         String url="https://example.org/card.png";
         var row=admin.createCard(dev.getId(),"elder_cards",Map.of("name",code(),"imageUrl",url,"rarityId",r.getId(),"factionId",faction.getId(),"atk",r.getAtkMax(),"hp",r.getHpMax()));
         int subtype=id(row), cardId=((Number)row.get("cardId")).intValue();
-        assertEquals(url,catalog.get(cardId).imageUrl());assertTrue(catalog.get(cardId).active());
+        assertNull(catalog.get(cardId).imageUrl());assertTrue(catalog.get(cardId).active());
         admin.cardEdit(dev.getId(),"elder_cards",subtype,Map.of("active",false));
         assertFalse(catalog.get(cardId).active());assertTrue(cards.existsById(cardId));
         admin.cardEdit(dev.getId(),"elder_cards",subtype,Map.of("active",true));assertTrue(catalog.get(cardId).active());
@@ -154,7 +154,7 @@ class BackofficeManagementPostgresTest {
         UserAccount dev=player("DEVELOPER"), recipient=player("USER");
         var r=rarities.findByNameIgnoreCase("PORCELAIN").orElseThrow();String code=code();
         int packId=id(admin.createPack(dev.getId(),Map.of("name",code,"priceCredits",20,"imageUrl","https://example.org/pack.png","mode","BASE","quantities",Map.of(String.valueOf(r.getId()),5))));
-        assertEquals("https://example.org/pack.png",shop.packs().stream().filter(p->code.equals(p.code())).findFirst().orElseThrow().imageUrl());
+        assertNull(shop.packs().stream().filter(p->code.equals(p.code())).findFirst().orElseThrow().imageUrl());
         int before=users.findById(recipient.getId()).orElseThrow().getCreditBalance();
         admin.gift(dev.getId(),recipient.getId(),Map.of("packId",packId,"reason","Premio"));
         var acquired=shop.inventory(recipient.getId()).stream().filter(p->code.equals(p.pack())).findFirst().orElseThrow();

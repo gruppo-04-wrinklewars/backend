@@ -72,7 +72,7 @@ public class ShopService {
         Map<String,Integer> counts=new LinkedHashMap<>();
         rarities.forEach(kind->counts.merge(kind,1,Integer::sum));
         var content=counts.entrySet().stream().map(e->new PackData.PackContent(e.getKey(),e.getValue())).toList();
-        return new PackData(pack.getName(),pack.getPriceCredits(),List.copyOf(rarities),pack.getId(),pack.getImageUrl(),pack.getDescription(),basePack(pack),pack.getDisplayName(),content);
+        return new PackData(pack.getName(),pack.getPriceCredits(),List.copyOf(rarities),pack.getId(),CatalogImageService.packUrl(em,pack.getId()),pack.getDescription(),basePack(pack),pack.getDisplayName(),content);
     }
     @Transactional(readOnly=true)
     public List<PackData> packs() {
@@ -93,7 +93,7 @@ public class ShopService {
         if(user.getCreditBalance()<pack.getPriceCredits()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Crediti insufficienti");
         PackPurchase acquired=purchases.save(new PackPurchase(userId,pack.getId(),pack.getPriceCredits()));
         economyService.recordTransaction(user,-pack.getPriceCredits(),"PACK_PURCHASE",null,acquired.getId(),null);
-        return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus(),pack.getImageUrl(),true,pack.getDisplayName(),pack.getId());
+        return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus(),CatalogImageService.packUrl(em,pack.getId()),true,pack.getDisplayName(),pack.getId());
     }
     /**
      * Lists the requesting player's pack inventory.
@@ -104,7 +104,7 @@ public class ShopService {
             .filter(x -> "UNOPENED".equals(x.getStatus()))
             .map(x -> {
                 CardPack model=packs.findById(x.getPackId()).orElseThrow();
-                return new PurchaseResult(x.getId(),model.getName(),x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus(),model.getImageUrl(),basePack(model),model.getDisplayName(),model.getId());
+                return new PurchaseResult(x.getId(),model.getName(),x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus(),CatalogImageService.packUrl(em,model.getId()),basePack(model),model.getDisplayName(),model.getId());
             }).toList();
     }
     /**
