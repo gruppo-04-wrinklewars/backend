@@ -54,7 +54,7 @@ class PlayerApiContractsHttpPostgresTest {
         mvc.perform(get("/api/credits").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$",aMapWithSize(3))).andExpect(jsonPath("$.maxRewardedMatches").value(3));
         mvc.perform(get("/api/streak").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$",aMapWithSize(1))).andExpect(jsonPath("$.streak").isNumber());
         mvc.perform(get("/api/profile/stats").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$",aMapWithSize(4))).andExpect(jsonPath("$.matches").value(0)).andExpect(jsonPath("$.uniqueCards").value(15));
-        mvc.perform(get("/api/dashboard").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$",aMapWithSize(7))).andExpect(jsonPath("$.unopenedPacks").value(3)).andExpect(jsonPath("$.user.id").value(u.getId()));
+        mvc.perform(get("/api/dashboard").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$",aMapWithSize(10))).andExpect(jsonPath("$.unopenedPacks").value(3)).andExpect(jsonPath("$.user.id").value(u.getId())).andExpect(jsonPath("$.bestStreak").value(1)).andExpect(jsonPath("$.dailyCredits").value(0)).andExpect(jsonPath("$.maxRewardedMatches").value(3));
         mvc.perform(post("/api/decks/validate").session(s).with(csrf()).contentType("application/json").content("{\"cardIds\":[]}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$",aMapWithSize(6))).andExpect(jsonPath("$.valid").value(false)).andExpect(jsonPath("$.errors").isArray());
     }

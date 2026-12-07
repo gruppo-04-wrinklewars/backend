@@ -55,7 +55,10 @@ public final class PlayerApiContracts {
         public static DashboardTrade from(Trade t) {return new DashboardTrade(t.getId(),t.getSenderId(),t.getRecipientId(),t.getStatus(),t.getCreatedAt(),t.getExpiresAt(),t.getAcceptedAt(),t.getCompletedAt());}
     }
     public record DashboardResponse(AuthResponse user,int streak,long unopenedPacks,List<MatchResponse> matches,
-        List<DashboardTrade> trades,int credits,int rewardedMatchesToday) {}
+        List<DashboardTrade> trades,int credits,int rewardedMatchesToday,
+        @Schema(description="Highest recorded login streak; legacy accounts start from their known current streak") int bestStreak,
+        @Schema(description="Positive DAILY_LOGIN and CHALLENGE_REWARD credits earned today in Europe/Rome") long dailyCredits,
+        @Schema(description="Daily reward slot limit") int maxRewardedMatches) {}
     /** Keeps the existing historical JSON string until the dedicated history/detail tasks. */
     public record MatchResponse(Long id,Long seed,String opponentName,
         @Schema(allowableValues={"BASE","AILMENTS"}) String mode,@JsonProperty("isChallenger") boolean isChallenger,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,

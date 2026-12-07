@@ -81,6 +81,7 @@ class ShopConcurrencyPostgresTest {
             assertEquals(List.of(true,true),results);
             assertEquals(3,users.findById(id).orElseThrow().getCreditBalance());
             assertEquals(2,users.findById(id).orElseThrow().getDailyStreak());
+            assertEquals(2,users.findById(id).orElseThrow().getBestStreak());
             assertEquals(1,ledger.findByUserIdOrderByCreatedAtDesc(id).stream().filter(t->t.getAmount()==3).count());
         } finally {accounts.delete(users.findById(id).orElseThrow());}
     }

@@ -19,6 +19,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Intege
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select u from UserAccount u where u.passwordResetTokenHash = :hash")
     Optional<UserAccount> findByResetTokenForUpdate(@org.springframework.data.repository.query.Param("hash") String hash);
+    /** Backfills legacy rows from their known current streak, without lowering recorded maxima. */
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("update UserAccount u set u.bestStreak=u.dailyStreak, u.version=u.version+1 where u.bestStreak<u.dailyStreak")
+    int initializeBestStreak();
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByUsernameIgnoreCase(String username);
     Optional<UserAccount> findByEmailIgnoreCase(String email);
