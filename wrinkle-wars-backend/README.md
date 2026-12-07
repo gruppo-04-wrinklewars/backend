@@ -36,13 +36,13 @@ Card and pack images use separate PostgreSQL BYTEA tables with one optional imag
 
 The dashboard adds `bestStreak`, `dailyCredits` and `maxRewardedMatches` while retaining the existing fields. See [DASHBOARD.md](docs/DASHBOARD.md). Recent activity uses `latestBattles` and `latestTrades` (maximum five), and the battle/trade history endpoints use bounded SQL queries. Battle replay remains available only through the match detail.
 
-## Remembered devices (BE-87, group A)
+## Remembered devices (BE-87)
 
-Internal persistent credentials and account-wide/device revocation are implemented in [REMEMBER_ME.md](docs/REMEMBER_ME.md). HTTP opt-in, cookies and session restoration follow in group B; the existing login contract and timeout remain unchanged in group A.
+`POST /api/auth/login` accepts optional boolean `rememberMe` (default false). Only players receive a 30-day HttpOnly device cookie; ordinary sessions still expire after 30 minutes of inactivity. Obtain session CSRF before writes. The client can restore identity through `GET /api/auth/me`; logout revokes the current device. See [REMEMBER_ME.md](docs/REMEMBER_ME.md) for security, HTTPS configuration and the restart smoke test.
 
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 274 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 292 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 

@@ -13,6 +13,7 @@ $image="ww-v830-load:$suffix"
 $staff=Join-Path ([System.IO.Path]::GetTempPath()) "$network-staff.txt"
 $password=[Guid]::NewGuid().ToString('N')
 $report=Join-Path ([System.IO.Path]::GetTempPath()) "$network-backend.log"
+$state=Join-Path ([System.IO.Path]::GetTempPath()) "$network-remember-state"
 $netCreated=$false; $dbCreated=$false; $backendCreated=$false; $imageCreated=$false
 try {
     # Synthetic test-only accounts, never the game's staff file.
@@ -27,6 +28,11 @@ try {
     Run 'docker' @('run','-d','--name',$backend,'--network',$network,'--network-alias','backend','-e',"SPRING_DATASOURCE_PASSWORD=$password",'-v',"${staff}:/app/STAFF-CREDENTIALS.txt:ro",$image);$backendCreated=$true
     # No ports exposed to the host; no live game database or credentials used.
     Run 'docker' @('run','--rm','--network',$network,'-v',"${app}/src/test/load:/load:ro",'node:22-alpine','node','/load/load-v830.mjs')
+    # Real process restart on the same disposable database; never log the synthetic bearer.
+    New-Item -ItemType Directory -Path $state | Out-Null
+    Run 'docker' @('run','--rm','--network',$network,'-v',"${app}/src/test/load:/load:ro",'-v',"${state}:/state",'node:22-alpine','node','/load/remember-restart.mjs','before')
+    Run 'docker' @('restart',$backend)
+    Run 'docker' @('run','--rm','--network',$network,'-v',"${app}/src/test/load:/load:ro",'-v',"${state}:/state",'node:22-alpine','node','/load/remember-restart.mjs','after')
     Write-Host 'LOAD TEST: SUCCESS (local isolated containers)' -ForegroundColor Green
 } finally {
     if($backendCreated){
@@ -44,4 +50,5 @@ try {
     if($netCreated){& docker network rm $network}
     if($imageCreated){& docker image rm $image}
     if(Test-Path -LiteralPath $staff){Remove-Item -LiteralPath $staff -Force}
+    if(Test-Path -LiteralPath $state){Remove-Item -LiteralPath $state -Recurse -Force}
 }

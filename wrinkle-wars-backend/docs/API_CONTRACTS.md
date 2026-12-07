@@ -22,7 +22,10 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | GET /api/support/messages/{id}/replies | SupportReply[] | id, text, createdAt, authorId; owner scoped |
 | GET /api/public/maintenance, PUT /api/backoffice/maintenance | MaintenanceResponse | active, scheduled; startsAt, endsAt, message omitted when no window exists |
 | GET /api/public/publications | PublicationResponse[] | id, kind, title, content, group; existing ordering |
-| GET /api/auth/csrf | CsrfResponse | token |
+| GET /api/auth/csrf | CsrfResponse | token; no remembered identity restoration |
+| POST /api/auth/login | AuthResponse | Optional boolean rememberMe defaults to false; USER only; cookie issued separately from JSON |
+| GET /api/auth/me | AuthResponse | Current session or restored remembered device; invalid credentials return 401/403 |
+| POST /api/auth/logout | 204 | CSRF required; revokes current device and clears cookie, no identity restoration |
 | POST /api/auth/forgot-password | MessageResponse | 202, generic recovery message |
 
 Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, legacy pack purchase, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
@@ -40,7 +43,7 @@ Catalog image contracts are specified in [CATALOG_IMAGES.md](CATALOG_IMAGES.md):
 
 ## Errors and authentication
 
-The HTTP session cookie and session CSRF token remain authoritative. JSON problem responses use `application/problem+json`: type, title, status, detail (safe Italian text), optional instance. Neither database exceptions nor stack traces are exposed. 400 invalid input, 401 missing/revoked session, 403 forbidden operation/CSRF, 404 missing resource, 409 game/data state conflict, 429 existing support/recovery limits, 503 scheduled maintenance. Successful no-content actions return 204 with no body. Existing successful 200/201/202 semantics remain. The OpenAPI customizer explicitly documents relevant codes and uses the ApiProblem schema. HTTP 404 for an unmapped resource or missing match is localized. Existing limits, maintenance rules and other authorization checks remain in their services.
+The HTTP session cookie and session CSRF token remain authoritative for ordinary requests. A valid remembered device can establish a new session on protected endpoints after CSRF validation for unsafe methods; see [REMEMBER_ME.md](REMEMBER_ME.md). JSON problem responses use `application/problem+json`: type, title, status, detail (safe Italian text), optional instance. Neither database exceptions nor stack traces are exposed. 400 invalid input, 401 missing/revoked session, 403 forbidden operation/CSRF, 404 missing resource, 409 game/data state conflict, 429 existing support/recovery limits, 503 scheduled maintenance. Successful no-content actions return 204 with no body. Existing successful 200/201/202 semantics remain. The OpenAPI customizer explicitly documents relevant codes and uses the ApiProblem schema. HTTP 404 for an unmapped resource or missing match is localized. Existing limits, maintenance rules and other authorization checks remain in their services.
 
 ## Scope and next work
 

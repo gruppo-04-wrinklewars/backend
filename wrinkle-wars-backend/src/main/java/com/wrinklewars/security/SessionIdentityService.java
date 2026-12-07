@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class SessionIdentityService {
     public static final String KEY = "wrinklewars.user";
     private final UserAccountRepository repository;
+    private final RememberMeHttp remembered;
     private static final Duration ONLINE_WINDOW = Duration.ofMinutes(2);
     private record Seen(Integer userId, HttpSession session, Instant at) {}
     private final Map<String, Seen> presence = new ConcurrentHashMap<>();
@@ -65,7 +66,8 @@ public class SessionIdentityService {
             UserAccount user = accounts.get(seen.userId());
             if (user == null || !user.isActive() || user.isDeleted() || user.isStaffSetupRequired()) return;
             try {
-                if (stamp(user).equals(seen.session().getAttribute(STAMP))) online.add(user.getId());
+                if (stamp(user).equals(seen.session().getAttribute(STAMP)) &&
+                    (remembered==null || remembered.active(user,seen.session().getAttribute(RememberMeHttp.DEVICE)))) online.add(user.getId());
             } catch (IllegalStateException ex) { presence.remove(id, seen); }
         });
         return online;
@@ -102,22 +104,37 @@ public class SessionIdentityService {
      */
     public static void bind(HttpServletRequest req, UserAccount user) {
         HttpSession session=req.getSession(true); req.changeSessionId();
+        session.setMaxInactiveInterval(30*60);
+        session.removeAttribute(RememberMeHttp.DEVICE);
         session.setAttribute(KEY,user.getId()); session.setAttribute(STAMP,stamp(user));
     }
-    public SessionIdentityService(UserAccountRepository repository) { this.repository = repository; }
+    /** Constructor retained for isolated presence and identity tests. */
+    public SessionIdentityService(UserAccountRepository repository) { this(repository,null); }
+    @org.springframework.beans.factory.annotation.Autowired
+    public SessionIdentityService(UserAccountRepository repository,RememberMeHttp remembered) {
+        this.repository=repository;this.remembered=remembered;
+    }
     /**
      * Reloads the authenticated account and rejects invalid or revoked sessions.
      * Staff accounts awaiting first-login setup may access only the identity and activation endpoints.
      */
     public UserAccount require(HttpServletRequest request) {
-        Object value = request.getSession(false) == null ? null : request.getSession(false).getAttribute(KEY);
-        if (!(value instanceof Integer id)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Accesso richiesto");
-        UserAccount user = repository.findById(id).orElseThrow(() -> {
-            request.getSession(false).invalidate();
-            return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Account non disponibile");
-        });
+        HttpSession session=request.getSession(false);
+        Object value=session==null?null:session.getAttribute(KEY);
+        UserAccount user;
+        if(value instanceof Integer id) {
+            // Never replace a revoked authenticated identity with another cookie identity in the same request.
+            user=repository.findById(id).orElseThrow(() -> {
+                request.getSession(false).invalidate();
+                return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Account non disponibile");
+            });
+        }else {
+            user=remembered==null?null:remembered.restore(request);
+            if(user==null)throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Accesso richiesto");
+        }
         if (!user.isActive() || user.isDeleted()) { request.getSession(false).invalidate(); throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato"); }
-        if (!stamp(user).equals(request.getSession(false).getAttribute(STAMP))) {
+        if (!stamp(user).equals(request.getSession(false).getAttribute(STAMP)) ||
+            (remembered!=null && !remembered.active(user,request.getSession(false).getAttribute(RememberMeHttp.DEVICE)))) {
             request.getSession(false).invalidate();
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Sessione scaduta: accedi nuovamente");
         }

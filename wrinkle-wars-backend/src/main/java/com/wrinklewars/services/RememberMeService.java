@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Durable player-device credentials. No HTTP integration until BE-87 group B. */
+/** Durable player-device credentials used by the private HTTP identity adapter. */
 @Service
 public class RememberMeService {
     public static final Duration LIFETIME=Duration.ofDays(30);
