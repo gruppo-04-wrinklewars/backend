@@ -89,6 +89,8 @@ public class BackofficeController {
    m.getMessage(),m.getStatus(),m.getEmail(),m.getCreatedAt(),
    replies.findByTicketIdOrderByCreatedAtAsc(m.getId()).stream().map(r->new BackofficeTicketReply(r.getId(),r.getAuthorId(),r.getText(),r.getCreatedAt())).toList());
  }
+ /** Replies as the authenticated staff member after checking ticket ownership scope. */
+ @io.swagger.v3.oas.annotations.Operation(summary="Reply to support ticket",description="Staff with completed setup, CSRF and ticket owner scope. Body accepts only message as a JSON string; unknown fields or invalid types return 400. The server determines the author and records the audit event.")
  @PostMapping("/tickets/{id}/reply") @Transactional public TicketMutation reply(@PathVariable Long id,
     @RequestBody TicketReplyRequest data,HttpServletRequest req){UserAccount user=access.require(req);
     var ticket=tickets.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Ticket sconosciuto"));
@@ -102,6 +104,8 @@ public class BackofficeController {
     auditTrail.record(user.getId(),"REPLY","support_messages",String.valueOf(id),before,after);
     return new TicketMutation(r.getId(),ticket.getStatus());
  }
+ /** Updates the ticket status without accepting client-supplied identity or audit fields. */
+ @io.swagger.v3.oas.annotations.Operation(summary="Update support ticket status",description="Staff with completed setup, CSRF and ticket owner scope. Body accepts only status as a JSON string: OPENED, IN_PROGRESS, RESOLVED or CLOSED. Invalid values or unknown fields return 400.")
  @PatchMapping("/tickets/{id}/status") @Transactional public TicketMutation status(@PathVariable Long id,
     @RequestBody TicketStatusRequest data,HttpServletRequest req){UserAccount user=access.require(req);
     String status=Objects.toString(data.status(),"");

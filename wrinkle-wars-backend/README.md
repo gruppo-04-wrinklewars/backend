@@ -56,9 +56,13 @@ Authenticated accounts can read visible player avatars using `GET /api/users/{id
 
 `GET /api/challenges/{id}/progress` exposes only elapsed turns and completion-gated results. `GET /api/matches/{id}` adds the typed `replay` object without removing the legacy `historyJson` string or numeric `turns`. See [BATTLE_REPLAY.md](docs/BATTLE_REPLAY.md).
 
+## Backoffice safeguards (BE-93, group B)
+
+Staff setup and role checks, read-only generic archives, dedicated mutations, ticket validation and CSV/audit boundaries are covered by HTTP regression tests. Ticket reply/status payloads now reject non-string values and unknown keys. See [BACKOFFICE_API_CONTRACTS.md](docs/BACKOFFICE_API_CONTRACTS.md#be-93-group-b-safeguards).
+
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 339 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 349 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 
