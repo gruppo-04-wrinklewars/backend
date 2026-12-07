@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** Issues and consumes password recovery tokens under the account row lock. */
 @Service
 public class PasswordResetService {
+    static final long TOKEN_TTL_MINUTES = 15;
     private final UserAccountRepository users;
     private final PasswordEncoder encoder;
     private final com.wrinklewars.repositories.RememberMeTokenRepository rememberedTokens;
@@ -28,7 +29,7 @@ public class PasswordResetService {
         this.users = users; this.encoder = encoder; this.rememberedTokens=rememberedTokens;
     }
     /** Transient delivery payload: never serialize it to a client or log it. */
-    public record Delivery(String email, String token) {
+    public record Delivery(String email, String token, String nickname) {
         @Override public String toString() { return "Password reset delivery [redacted]"; }
     }
     @Transactional
@@ -40,9 +41,9 @@ public class PasswordResetService {
         if (!eligible(user) || user.resetRequestedRecently(now)) return Optional.empty();
         byte[] bytes = new byte[32]; random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        user.issuePasswordReset(hash(token), now.plusSeconds(900));
+        user.issuePasswordReset(hash(token), now.plusSeconds(TOKEN_TTL_MINUTES * 60));
         users.saveAndFlush(user);
-        return Optional.of(new Delivery(user.getEmail(), token));
+        return Optional.of(new Delivery(user.getEmail(), token, user.getUsername()));
     }
     @Transactional
     public void reset(String token, String password) {

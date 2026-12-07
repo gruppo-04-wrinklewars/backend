@@ -13,8 +13,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  mailpit:
+    image: ghcr.io/axllent/mailpit:v1.33.1
+    environment:
+      MP_ALLOWED_HOSTS: mailpit
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_MAX_AGE: 1h
+    ports:
+      - "127.0.0.1:8025:8025"
   backend:
     build: .
+    environment:
+      WW_RESET_EMAIL_PROVIDER: ${WW_RESET_EMAIL_PROVIDER:-mailpit}
+      WW_RESET_EMAIL_API_KEY: ${WW_RESET_EMAIL_API_KEY:-}
+      WW_RESET_EMAIL_FROM: ${WW_RESET_EMAIL_FROM:-}
+      WW_RESET_FRONTEND_ORIGIN: ${WW_RESET_FRONTEND_ORIGIN:-http://localhost:5173}
     volumes:
       # Mount the private local fixture read-only; never bake it into the image.
       - type: bind
@@ -24,6 +37,8 @@ services:
         bind:
           create_host_path: false
     depends_on:
+      mailpit:
+        condition: service_started
       db:
         condition: service_healthy
     ports:

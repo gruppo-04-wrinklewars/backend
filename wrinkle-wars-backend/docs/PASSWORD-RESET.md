@@ -1,6 +1,14 @@
 # Password recovery (BE-81)
 
-Recovery uses an HTTPS transactional email API (Resend). It is disabled until all three environment variables are set on the **backend**:
+## Local delivery (default in Docker Compose)
+
+Run `docker compose up -d --build` from the backend directory with the existing authorized local staff fixture. Mailpit is started automatically and its inbox is at http://localhost:8025. No account, domain, API key or `.env` is required. The capture inbox does **not** send mail to real email addresses. All local synthetic recipients can receive reset messages there. The inbox is bound to the host loopback only, has no external relay, and is shared by local operators. Use test accounts only; never expose or reuse this inbox for production or sensitive accounts. Messages expire after one hour; tokens still expire after 15 minutes. No inbox volume is retained across container recreation.
+
+`WW_RESET_EMAIL_PROVIDER=mailpit` explicitly selects local capture. The backend sends to the fixed Docker service URL `http://mailpit:8025/api/v1/send`. Only a localhost or 127.0.0.1 frontend origin is accepted. Compose defaults to `http://localhost:5173`. No provider key is sent to Mailpit. The original password reset HTTP endpoints, CSRF, account eligibility, limits, token digest, expiry and session revocation remain unchanged. Without frontend API wiring, use the HTTP contract below (Swagger or an HTTP client) and read the token from the local message; opening the link alone does not reset a password.
+
+## Optional Resend delivery
+
+Outside local Compose the default provider remains `resend`, disabled until all three environment variables are set. To opt in locally, copy `.env.example` to an ignored `.env`, select `WW_RESET_EMAIL_PROVIDER=resend`, and supply the following values to the **backend**:
 
 | Variable | Value |
 | --- | --- |
@@ -8,7 +16,11 @@ Recovery uses an HTTPS transactional email API (Resend). It is disabled until al
 | `WW_RESET_EMAIL_FROM` | Verified sender address, e.g. `Wrinkle Wars <no-reply@example.org>` (replace with your verified domain). |
 | `WW_RESET_FRONTEND_ORIGIN` | Trusted frontend origin, e.g. `https://your-game.example.org` or `http://localhost:5173` for local development. No path, query or fragment. |
 
-Use Render environment variables or pass these variables into the local backend container; do not commit real keys or a populated `.env`. Verify a sending domain and disable email link/open tracking for recovery messages. Render's free web services restrict common SMTP ports; this implementation uses `https://api.resend.com/emails` instead. See https://resend.com/docs/api-reference/emails/send-email and https://render.com/docs/free.
+Never commit real keys or a populated `.env`. Resend requires a verified sending domain for arbitrary recipients; its test sender is restricted to the account owner. Disable link/open tracking. Resend uses `https://api.resend.com/emails`. No Render configuration or deployment is changed by this task. See https://resend.com/docs/api-reference/emails/send-email and https://mailpit.axllent.org/docs/api-v1/.
+
+## Branded recovery message
+
+The supplied Italian HTML design is stored at `src/main/resources/templates/password-reset.html`. Both providers receive HTML and a plain-text alternative. The server renders `{{nickname}}` from the account username (HTML-escaped), `{{resetUrl}}` from the configured origin and one-time token, and `{{expirationMinutes}}` from the same 15-minute TTL used for token issuance. Substitutions run in a single pass so user text cannot introduce additional template fields. The button and fallback URL point to the same fragment-based link. The message has no external images or tracking. Do not log rendered mail or delivery objects. The local Mailpit smoke verifies both message parts and performs the complete API recovery flow; the browser frontend remains a separate integration.
 
 ## REST contract
 

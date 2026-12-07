@@ -80,6 +80,7 @@ class PasswordResetPostgresTest {
         verify(mailer, timeout(5000).times(1)).send(delivered.capture());
         assertEquals(u.getEmail(), delivered.getValue().email());
         assertEquals(43, delivered.getValue().token().length());
+        assertEquals(u.getUsername(), delivered.getValue().nickname());
         UserAccount saved=users.findById(u.getId()).orElseThrow();
         assertTrue(saved.matchesPasswordReset(hash(delivered.getValue().token()), Instant.now()));
         assertFalse(archive.row(saved).containsKey("passwordResetTokenHash"));
