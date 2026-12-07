@@ -1,5 +1,6 @@
 package com.wrinklewars.controllers;
 import com.wrinklewars.security.*;
+import static com.wrinklewars.dto.BackofficeApiContracts.*;
 import com.wrinklewars.entities.*;
 import com.wrinklewars.repositories.*;
 import com.wrinklewars.services.*;
@@ -32,31 +33,31 @@ public class BackofficeController {
   this.management=management;
   this.access=access;this.archive=archive;this.tickets=tickets;this.replies=replies;this.audit=audit;this.auditTrail=auditTrail;this.queries=queries;
  }
- @GetMapping("/me") public Map<String,Object> me(HttpServletRequest req){UserAccount u=access.require(req);
-  return Map.of("id",u.getId(),"role",access.role(u),"username",u.getUsername());}
- @GetMapping("/dashboard") public Map<String,Object> dashboard(@RequestParam(defaultValue="7") int days,HttpServletRequest req){access.require(req);return statistics.dashboard(days);}
- @GetMapping("/tables") public List<Map<String,Object>> tables(HttpServletRequest req){access.require(req);return archive.tables();}
- @GetMapping("/data/{table}") public Map<String,Object> rows(@PathVariable String table,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,@RequestParam Map<String,String> parameters,HttpServletRequest req){
+ @GetMapping("/me") public BackofficeMe me(HttpServletRequest req){UserAccount u=access.require(req);
+  return new BackofficeMe(u.getId(),access.role(u),u.getUsername());}
+ @GetMapping("/dashboard") public BackofficeDashboard dashboard(@RequestParam(defaultValue="7") int days,HttpServletRequest req){access.require(req);return BackofficeDashboard.from(statistics.dashboard(days));}
+ @GetMapping("/tables") public List<ArchiveTable> tables(HttpServletRequest req){access.require(req);return archive.tables().stream().map(ArchiveTable::from).toList();}
+ @GetMapping("/data/{table}") public ArchivePage rows(@PathVariable String table,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,@RequestParam Map<String,String> parameters,HttpServletRequest req){
   var filters=new LinkedHashMap<>(parameters);filters.remove("page");filters.remove("size");
-  return archive.list(table,page,size,access.require(req).getId(),filters);}
- @PostMapping("/data/{table}") public Map<String,Object> create(@PathVariable String table,@RequestBody Map<String,Object> body,HttpServletRequest req){
-  return archive.create(table,body,access.require(req).getId());}
- @PutMapping("/data/{table}/{id}") public Map<String,Object> edit(@PathVariable String table,@PathVariable String id,
-    @RequestBody Map<String,Object> body,HttpServletRequest req){return archive.update(table,id,body,access.require(req).getId());}
+  return ArchivePage.from(archive.list(table,page,size,access.require(req).getId(),filters));}
+ @PostMapping("/data/{table}") public void create(@PathVariable String table,@RequestBody Map<String,Object> body,HttpServletRequest req){
+  archive.create(table,body,access.require(req).getId());}
+ @PutMapping("/data/{table}/{id}") public void edit(@PathVariable String table,@PathVariable String id,
+    @RequestBody Map<String,Object> body,HttpServletRequest req){archive.update(table,id,body,access.require(req).getId());}
  @DeleteMapping("/data/{table}/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
  public void remove(@PathVariable String table,@PathVariable String id,HttpServletRequest req){
   archive.delete(table,id,access.require(req).getId());}
- @PutMapping("/users/{id}/role") public Map<String,Object> role(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.role(access.require(req).getId(),id,data);}
- @PutMapping("/users/{id}/credits") public Map<String,Object> credits(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.credits(access.require(req).getId(),id,data);}
- @PutMapping("/users/{id}/active") public Map<String,Object> active(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.accountState(access.require(req).getId(),id,data);}
+ @PutMapping("/users/{id}/role") public AccountMutation role(@PathVariable int id,@RequestBody RoleRequest data,HttpServletRequest req){return AccountMutation.from(management.role(access.require(req).getId(),id,data.values()));}
+ @PutMapping("/users/{id}/credits") public CreditMutation credits(@PathVariable int id,@RequestBody CreditRequest data,HttpServletRequest req){return CreditMutation.from(management.credits(access.require(req).getId(),id,data.values()));}
+ @PutMapping("/users/{id}/active") public AccountMutation active(@PathVariable int id,@RequestBody AccountStateRequest data,HttpServletRequest req){return AccountMutation.from(management.accountState(access.require(req).getId(),id,data.values()));}
  @DeleteMapping("/users/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void erase(@PathVariable int id,HttpServletRequest req){management.deleteAccount(access.require(req).getId(),id);}
- @PostMapping("/users/{id}/gift") @ResponseStatus(HttpStatus.NO_CONTENT) public void gift(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){management.gift(access.require(req).getId(),id,data);}
- @PostMapping("/catalog/{kind}") public Map<String,Object> addCard(@PathVariable String kind,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.createCard(access.require(req).getId(),kind,data);}
- @PutMapping("/catalog/{kind}/{id}") public Map<String,Object> editCard(@PathVariable String kind,@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.cardEdit(access.require(req).getId(),kind,id,data);}
- @PostMapping("/packs") public Map<String,Object> addPack(@RequestBody Map<String,Object> data,HttpServletRequest req){return management.createPack(access.require(req).getId(),data);}
- @PutMapping("/packs/{id}") public Map<String,Object> editPack(@PathVariable int id,@RequestBody Map<String,Object> data,HttpServletRequest req){return management.packEdit(access.require(req).getId(),id,data);}
- @PostMapping("/publications") public Map<String,Object> publication(@RequestBody Map<String,Object> body,HttpServletRequest req){return management.publication(access.require(req).getId(),null,body);}
- @PutMapping("/publications/{id}") public Map<String,Object> publicationEdit(@PathVariable int id,@RequestBody Map<String,Object> body,HttpServletRequest req){return management.publication(access.require(req).getId(),id,body);}
+ @PostMapping("/users/{id}/gift") @ResponseStatus(HttpStatus.NO_CONTENT) public void gift(@PathVariable int id,@RequestBody GiftRequest data,HttpServletRequest req){management.gift(access.require(req).getId(),id,data.values());}
+ @PostMapping("/catalog/{kind}") public CardCreated addCard(@PathVariable String kind,@RequestBody CardCreateRequest data,HttpServletRequest req){return CardCreated.from(kind,management.createCard(access.require(req).getId(),kind,data.values()));}
+ @PutMapping("/catalog/{kind}/{id}") public CardEdited editCard(@PathVariable String kind,@PathVariable int id,@RequestBody CardEditRequest data,HttpServletRequest req){return CardEdited.from(kind,management.cardEdit(access.require(req).getId(),kind,id,data.values()));}
+ @PostMapping("/packs") public PackCreated addPack(@RequestBody PackCreateRequest data,HttpServletRequest req){return PackCreated.from(management.createPack(access.require(req).getId(),data.values()));}
+ @PutMapping("/packs/{id}") public PackEdited editPack(@PathVariable int id,@RequestBody PackEditRequest data,HttpServletRequest req){return PackEdited.from(management.packEdit(access.require(req).getId(),id,data.values()));}
+ @PostMapping("/publications") public PublicationMutation publication(@RequestBody PublicationRequest body,HttpServletRequest req){return PublicationMutation.from(management.publication(access.require(req).getId(),null,body.values()));}
+ @PutMapping("/publications/{id}") public PublicationMutation publicationEdit(@PathVariable int id,@RequestBody PublicationRequest body,HttpServletRequest req){return PublicationMutation.from(management.publication(access.require(req).getId(),id,body.values()));}
  @DeleteMapping("/publications/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void withdraw(@PathVariable int id,HttpServletRequest req){management.withdrawPublication(access.require(req).getId(),id);}
  private Map<String,Object> ticketSnapshot(SupportMessage ticket) {
    Map<String,Object> record=new LinkedHashMap<>();
@@ -69,34 +70,33 @@ public class BackofficeController {
    record.put("createdAt",ticket.getCreatedAt()==null?null:ticket.getCreatedAt().toString());
    return record;
  }
- @GetMapping("/tickets") public List<Map<String,Object>> tickets(HttpServletRequest req){access.require(req);
+ @GetMapping("/tickets") public List<BackofficeTicket> tickets(HttpServletRequest req){access.require(req);
   return tickets.findAll(PageRequest.of(0,250,org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Order.desc("createdAt"),org.springframework.data.domain.Sort.Order.desc("id")))).stream().map(this::ticketItem).toList();
  }
- @GetMapping("/tickets/page") public Map<String,Object> ticketPage(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,HttpServletRequest req){
+ @GetMapping("/tickets/page") public BackofficeTicketPage ticketPage(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="30") int size,HttpServletRequest req){
   access.require(req);var result=tickets.findAll(BackofficeQueryService.page(page,size,org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Order.desc("createdAt"),org.springframework.data.domain.Sort.Order.desc("id"))));
-  return Map.of("items",result.getContent().stream().map(this::ticketItem).toList(),"page",result.getNumber(),"size",result.getSize(),"total",result.getTotalElements(),"totalPages",result.getTotalPages());
+  return new BackofficeTicketPage(result.getContent().stream().map(this::ticketItem).toList(),result.getNumber(),result.getSize(),result.getTotalElements(),result.getTotalPages());
  }
- private Map<String,Object> ticketItem(SupportMessage m){return Map.<String,Object>of("id",m.getId(),"type",m.getType(),"subject",m.getSubject(),
-   "message",m.getMessage(),"status",m.getStatus(),"email",m.getEmail(),"createdAt",m.getCreatedAt(),
-   "replies",replies.findByTicketIdOrderByCreatedAtAsc(m.getId()).stream().map(r->Map.of("id",r.getId(),
-       "authorId",r.getAuthorId(),"text",r.getText(),"createdAt",r.getCreatedAt())).toList());
+ private BackofficeTicket ticketItem(SupportMessage m){return new BackofficeTicket(m.getId(),m.getType(),m.getSubject(),
+   m.getMessage(),m.getStatus(),m.getEmail(),m.getCreatedAt(),
+   replies.findByTicketIdOrderByCreatedAtAsc(m.getId()).stream().map(r->new BackofficeTicketReply(r.getId(),r.getAuthorId(),r.getText(),r.getCreatedAt())).toList());
  }
- @PostMapping("/tickets/{id}/reply") @Transactional public Map<String,Object> reply(@PathVariable Long id,
-    @RequestBody Map<String,String> data,HttpServletRequest req){UserAccount user=access.require(req);
+ @PostMapping("/tickets/{id}/reply") @Transactional public TicketMutation reply(@PathVariable Long id,
+    @RequestBody TicketReplyRequest data,HttpServletRequest req){UserAccount user=access.require(req);
     var ticket=tickets.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Ticket sconosciuto"));
     archive.requireUserScope(user.getId(),ticket.getUserId());
-    String text=String.valueOf(data.getOrDefault("message","")).strip();
+    String text=Objects.toString(data.message(),"").strip();
     if(text.length()<2||text.length()>8000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Risposta da 2 a 8000 caratteri");
     Map<String,Object> before=ticketSnapshot(ticket);
     TicketReply r=replies.save(new TicketReply(id,user.getId(),text));ticket.setStatus("IN_PROGRESS");tickets.save(ticket);
     Map<String,Object> after=ticketSnapshot(ticket);
     after.put("newReplyId",r.getId());after.put("newReplyAuthorId",user.getId());after.put("newReplyText",text);
     auditTrail.record(user.getId(),"REPLY","support_messages",String.valueOf(id),before,after);
-    return Map.of("id",r.getId(),"status",ticket.getStatus());
+    return new TicketMutation(r.getId(),ticket.getStatus());
  }
- @PatchMapping("/tickets/{id}/status") @Transactional public Map<String,Object> status(@PathVariable Long id,
-    @RequestBody Map<String,String> data,HttpServletRequest req){UserAccount user=access.require(req);
-    String status=data.getOrDefault("status","");
+ @PatchMapping("/tickets/{id}/status") @Transactional public TicketMutation status(@PathVariable Long id,
+    @RequestBody TicketStatusRequest data,HttpServletRequest req){UserAccount user=access.require(req);
+    String status=Objects.toString(data.status(),"");
     if(!Set.of("OPENED","IN_PROGRESS","RESOLVED","CLOSED").contains(status))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Stato ticket non valido");
     var ticket=tickets.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Ticket sconosciuto"));
@@ -104,20 +104,19 @@ public class BackofficeController {
     Map<String,Object> before=ticketSnapshot(ticket);
     ticket.setStatus(status);tickets.save(ticket);
     auditTrail.record(user.getId(),"UPDATE","support_messages",String.valueOf(id),before,ticketSnapshot(ticket));
-    return Map.of("id",id,"status",status);
+    return new TicketMutation(id,status);
  }
- @GetMapping("/audit") public List<Map<String,Object>> audit(
+ @GetMapping("/audit") public List<AuditItem> audit(
     @RequestParam(defaultValue="0") int page,HttpServletRequest req){access.require(req);
-  return audit.findByOrderByOperatedAtDesc(PageRequest.of(Math.max(0,Math.min(10000,page)),50)).stream().map(a->Map.<String,Object>of(
-    "id",a.getId(),"actor",a.getOperatorId(),"action",a.getOperation(),"table",a.getTableName(),
-    "record",a.getRecordId(),"details",a.getDetails()==null?"":a.getDetails(),"date",a.getOperatedAt())).toList();
+  return audit.findByOrderByOperatedAtDesc(PageRequest.of(Math.max(0,Math.min(10000,page)),50)).stream().map(a->new AuditItem(a.getId(),a.getOperatorId(),a.getOperation(),a.getTableName(),
+    a.getRecordId(),Objects.toString(a.getDetails(),""),a.getOperatedAt())).toList();
  }
- @GetMapping("/audit/page") public Map<String,Object> auditPage(
+ @GetMapping("/audit/page") public AuditPage auditPage(
     @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="50") int size,
     @RequestParam(required=false) Integer actor,@RequestParam(required=false) String action,
     @RequestParam(required=false) String table,@RequestParam(required=false) String record,
     @RequestParam(required=false) java.time.Instant from,@RequestParam(required=false) java.time.Instant to,HttpServletRequest req){
-  access.require(req);return queries.audit(new BackofficeQueryService.AuditFilter(actor,action,table,record,from,to),page,size);
+  access.require(req);return AuditPage.from(queries.audit(new BackofficeQueryService.AuditFilter(actor,action,table,record,from,to),page,size));
  }
  @GetMapping(value="/audit/export",produces="text/csv") public ResponseEntity<String> auditExport(
     @RequestParam(required=false) Integer actor,@RequestParam(required=false) String action,

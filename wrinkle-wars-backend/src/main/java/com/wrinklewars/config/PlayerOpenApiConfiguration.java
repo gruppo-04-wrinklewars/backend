@@ -20,8 +20,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class PlayerOpenApiConfiguration {
     private static final Map<Integer,String> ERRORS=Map.of(400,"Invalid request",401,"Authentication required or session revoked",
-        403,"Forbidden operation or invalid CSRF token",404,"Resource not found",409,"Conflict with game or account state",
-        429,"Request limit exceeded",503,"Maintenance active");
+        403,"Forbidden operation or invalid CSRF token",404,"Resource not found",405,"Method not allowed",406,"Response format unavailable",
+        409,"Conflict with game or account state",415,"Unsupported request media type",429,"Request limit exceeded",503,"Maintenance active");
     @Bean OpenApiCustomizer playerErrors() {return api -> {
         if(api.getComponents()==null)api.setComponents(new Components());
         var problem=new ObjectSchema().description("Problem detail; detail is a safe Italian message. Instance is optional.")
@@ -38,8 +38,10 @@ public class PlayerOpenApiConfiguration {
             // Correct existing documented errors, including controller-advice defaults.
             item.readOperations().forEach(op->{if(op.getResponses()!=null) {
                 for(int status:ERRORS.keySet())if(op.getResponses().containsKey(Integer.toString(status)))error(op,status);
+                error(op,405); error(op,406);
                 var empty=op.getResponses().get("204");if(empty!=null)empty.setContent(null);
             }});
+            for(Operation op:java.util.Arrays.asList(item.getPost(),item.getPut(),item.getPatch(),item.getDelete()))if(op!=null&&op.getRequestBody()!=null)error(op,415);
         });
         add(api.getPaths().get("/api/profile"),"get",401,403);
         add(api.getPaths().get("/api/profile"),"patch",400,401,403,409);
@@ -64,7 +66,22 @@ public class PlayerOpenApiConfiguration {
         for(String path:java.util.List.of("/api/trades/{id}/reject","/api/trades/{id}/decline","/api/trades/{id}/cancel","/api/challenges/{id}/reject","/api/challenges/{id}/decline","/api/challenges/{id}/cancel"))add(api.getPaths().get(path),"post",400,401,403,404,409);
         add(api.getPaths().get("/api/backoffice/maintenance"),"put",400,401,403,409);
         add(api.getPaths().get("/api/backoffice/maintenance"),"delete",401,403,409);
+        for(String path:java.util.List.of("/api/backoffice/me","/api/backoffice/dashboard","/api/backoffice/tables","/api/backoffice/data/{table}","/api/backoffice/tickets","/api/backoffice/tickets/page","/api/backoffice/audit","/api/backoffice/audit/page","/api/backoffice/audit/export","/api/backoffice/export/{table}"))add(api.getPaths().get(path),"get",400,401,403,404);
+        for(String path:java.util.List.of("/api/backoffice/users/{id}/role","/api/backoffice/users/{id}/credits","/api/backoffice/users/{id}/active","/api/backoffice/catalog/{kind}/{id}","/api/backoffice/packs/{id}","/api/backoffice/publications/{id}"))add(api.getPaths().get(path),"put",400,401,403,404,409);
+        for(String path:java.util.List.of("/api/backoffice/users/{id}/gift","/api/backoffice/catalog/{kind}","/api/backoffice/packs","/api/backoffice/publications","/api/backoffice/tickets/{id}/reply"))add(api.getPaths().get(path),"post",400,401,403,404,409);
+        add(api.getPaths().get("/api/backoffice/tickets/{id}/status"),"patch",400,401,403,404,409);
+        for(String path:java.util.List.of("/api/backoffice/users/{id}","/api/backoffice/publications/{id}"))add(api.getPaths().get(path),"delete",401,403,404,409);
+        forbiddenWrite(api.getPaths().get("/api/backoffice/data/{table}"),"post");
+        forbiddenWrite(api.getPaths().get("/api/backoffice/data/{table}/{id}"),"put");
+        forbiddenWrite(api.getPaths().get("/api/backoffice/data/{table}/{id}"),"delete");
     };}
+    private static void forbiddenWrite(PathItem item,String verb) {
+        if(item==null)return; Operation op=switch(verb){case "post"->item.getPost();case "put"->item.getPut();case "delete"->item.getDelete();default->null;};
+        if(op==null)return;
+        if(op.getResponses()!=null)op.getResponses().keySet().removeIf(k->k.startsWith("2"));
+        for(int code:new int[]{400,401,403})error(op,code);
+        op.setDescription("Generic writes are forbidden. Use the dedicated administrative operations.");
+    }
     private static void add(PathItem item,String verb,int... statuses) {
         if(item==null)return;
         Operation op=switch(verb){case "get"->item.getGet();case "post"->item.getPost();case "put"->item.getPut();case "patch"->item.getPatch();case "delete"->item.getDelete();default->null;};

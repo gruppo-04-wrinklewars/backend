@@ -25,7 +25,11 @@ public class ApiErrorHandler {
 
     /** Keep the HTTP status and problem body consistent across JSON converters. */
     private static ResponseEntity<ApiProblem> response(ProblemDetail detail) {
-        return ResponseEntity.status(detail.getStatus())
+        return response(detail,org.springframework.http.HttpHeaders.EMPTY);
+    }
+
+    private static ResponseEntity<ApiProblem> response(ProblemDetail detail,org.springframework.http.HttpHeaders headers) {
+        return ResponseEntity.status(detail.getStatus()).headers(headers)
             .contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON)
             .body(new ApiProblem("about:blank", detail.getTitle(), detail.getStatus(), detail.getDetail()));
     }
@@ -34,7 +38,7 @@ public class ApiErrorHandler {
     public ResponseEntity<ApiProblem> error(ResponseStatusException ex) {
         var detail = ProblemDetail.forStatusAndDetail(ex.getStatusCode(),
             ex.getReason() == null ? "Operazione non consentita" : ex.getReason());
-        return response(detail);
+        return response(detail,ex.getHeaders());
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class,MissingServletRequestParameterException.class,jakarta.validation.ConstraintViolationException.class})
@@ -49,6 +53,19 @@ public class ApiErrorHandler {
     public ResponseEntity<ApiProblem> conflict(Exception ex) {
         return response(ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "Questa operazione è stata aggiornata da un'altra richiesta. Ricarica l'elenco e riprova."));
+    }
+    /** Preserve protocol headers (Allow/Accept/Accept-Patch) and localize residual MVC errors. */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiProblem> methodNotAllowed(org.springframework.web.HttpRequestMethodNotSupportedException ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED,"Metodo HTTP non consentito"),ex.getHeaders());
+    }
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiProblem> unsupportedMedia(org.springframework.web.HttpMediaTypeNotSupportedException ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Formato della richiesta non supportato"),ex.getHeaders());
+    }
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ApiProblem> unacceptableMedia(org.springframework.web.HttpMediaTypeNotAcceptableException ex) {
+        return response(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_ACCEPTABLE,"Formato della risposta non disponibile"),ex.getHeaders());
     }
     /** Unmapped HTTP resources have the same localized error contract. */
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
