@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
 public class PasswordResetController {
     public record ForgotRequest(@NotBlank @Email @Size(max=254) String email) {}
     public record ResetRequest(@NotBlank @Size(min=43,max=43) String token,
-                               @NotBlank @Size(min=8,max=72) String newPassword) {}
+                               @NotBlank @Size(min=8,max=72)
+                               @io.swagger.v3.oas.annotations.media.Schema(description="At least 8 characters; at most 72 UTF-8 bytes") String newPassword) {}
     private final PasswordResetDispatcher dispatcher;
     private final PasswordResetService resets;
     public PasswordResetController(PasswordResetDispatcher dispatcher, PasswordResetService resets) {

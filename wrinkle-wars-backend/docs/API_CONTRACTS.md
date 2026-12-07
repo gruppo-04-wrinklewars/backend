@@ -53,3 +53,7 @@ The HTTP session cookie and session CSRF token remain authoritative for ordinary
 ## Scope and next work
 
 Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md), and BE-91 group A in [FAQ_PUBLICATIONS.md](FAQ_PUBLICATIONS.md) and group B in [MAINTENANCE_MODES.md](MAINTENANCE_MODES.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
+
+## Account validation (BE-96)
+
+Newly assigned passwords are limited to 72 UTF-8 bytes; the existing eight-character minimum and initial staff twelve-character complexity requirement remain unchanged. Registration names are optional and limited to 80 characters each. Email is limited to 254 characters for registration, profile editing and staff activation. Invalid input uses the existing HTTP 400 problem contract. No request fields are added or removed.

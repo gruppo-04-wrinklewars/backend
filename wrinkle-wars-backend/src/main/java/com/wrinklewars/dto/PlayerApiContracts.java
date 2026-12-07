@@ -14,10 +14,10 @@ import java.util.*;
 /** Fixed player and public HTTP contracts. Persistence and game rules remain in the services. */
 public final class PlayerApiContracts {
     private PlayerApiContracts() {}
-    public record ProfileEditRequest(String name,String surname,String displayName,String email) {}
-    public record PasswordChangeRequest(String currentPassword,String newPassword) {}
+    public record ProfileEditRequest(String name,String surname,String displayName,@Schema(description="Optional email, at most 254 characters",maxLength=254) String email) {}
+    public record PasswordChangeRequest(String currentPassword,@Schema(description="At least 8 characters; at most 72 UTF-8 bytes") String newPassword) {}
     public record AccountDeleteRequest(String confirmation) {}
-    public record StaffActivationRequest(String name,String surname,String email,String currentPassword,String newPassword) {}
+    public record StaffActivationRequest(String name,String surname,@Schema(maxLength=254) String email,String currentPassword,@Schema(description="At least 12 characters with uppercase, lowercase and digit; at most 72 UTF-8 bytes") String newPassword) {}
     public record CsrfResponse(String token) {}
     public record MessageResponse(String message) {}
     public record ProfileStats(long matches,long wins,long uniqueCards,long catalogSize) {}

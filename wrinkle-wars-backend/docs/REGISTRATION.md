@@ -15,3 +15,7 @@ Three registration FAQs are updated in the 228-row seed. On older databases, a s
 The frontend is outside BE-94's modification scope. Its field mapping remains `firstName` to `name`, `lastName` to `surname`, and `nickname` to `displayName`. The UI must later remove its mandatory acknowledgement form. The OpenAPI schema is generated from the five-field record.
 
 The rulebook, marketing, trade behavior and production database are outside this change. See `TESTING.md` for the regression requirements.
+
+## Account validation (BE-96)
+
+Email is limited to 254 characters; optional name and surname are limited to 80 each. Existing nickname constraints are unchanged. Registration, password changes and password recovery require at least eight characters and at most 72 UTF-8 bytes. Initial staff activation requires at least twelve characters with uppercase, lowercase and digit, and the same byte limit. Invalid input returns HTTP 400 without allocating starter resources. Profile and staff email updates also enforce the persisted email limit. No schema change is required.
