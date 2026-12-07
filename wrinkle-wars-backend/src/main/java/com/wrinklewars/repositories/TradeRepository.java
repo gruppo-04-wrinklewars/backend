@@ -17,6 +17,9 @@ public interface TradeRepository extends JpaRepository<Trade, Long> {
     @Query("select s from Trade s where s.id = :id")
     Optional<Trade> findForUpdate(@Param("id") Long id);
     java.util.List<Trade> findBySenderIdAndStatus(Integer senderId,String status);
+    /** Bounded participant history in stable newest-first order. */
+    @Query("select t from Trade t where t.senderId=:uid or t.recipientId=:uid order by t.createdAt desc,t.id desc")
+    java.util.List<Trade> history(@Param("uid") Integer uid,org.springframework.data.domain.Pageable page);
     interface Participants {Integer getSenderId();Integer getRecipientId();}
     @Query("select t.senderId as senderId,t.recipientId as recipientId from Trade t where t.id=:id")
     Optional<Participants> findParticipants(@Param("id") Long id);

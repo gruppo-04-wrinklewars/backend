@@ -76,7 +76,9 @@ public class SocialController {
     @GetMapping("/users/{id}/tradable-cards") public List<TradableCardResponse> tradable(@PathVariable Integer id,HttpServletRequest request) {
         return social.tradableFor(current.require(request).getId(),id);
     }
-    @GetMapping("/trades") public List<TradeResponse> trades(HttpServletRequest request) {return social.trades(current.require(request).getId());}
+    @io.swagger.v3.oas.annotations.Operation(summary="Participant trade history",description="All statuses, ordered by createdAt DESC, id DESC. Page is zero-based; limit defaults to 20 (1–100). Only the participant's visible physical copies are returned.")
+    @GetMapping("/trades") public List<TradeResponse> trades(@RequestParam(defaultValue="0") int page,
+        @RequestParam(defaultValue="20") int limit,HttpServletRequest request) {return social.trades(current.require(request).getId(),page,limit);}
     @GetMapping("/trades/{id}") public TradeResponse trade(@PathVariable Long id,HttpServletRequest request) {
         Integer uid=current.require(request).getId();Trade s=trades.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Scambio non trovato"));
         if(!uid.equals(s.getRecipientId())&&!uid.equals(s.getSenderId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);

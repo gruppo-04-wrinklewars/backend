@@ -15,9 +15,11 @@ public record TradeResponse(Long id,@Schema(nullable=true) Integer senderId,@Sch
     @Schema(nullable=true,description="Historical counteroffer model; null for new trades",deprecated=true) Integer counterOfferedModelId,
     String senderName,String recipientName,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,@Schema(nullable=true) @JsonFormat(shape=JsonFormat.Shape.STRING) Instant acceptedAt,@Schema(nullable=true) @JsonFormat(shape=JsonFormat.Shape.STRING) Instant completedAt) {
     public static TradeResponse from(Trade s,Long offered,Integer requested,Integer offeredModelId,
-                                     Long legacyCopy,Integer legacyModel,boolean legacyCounter,String sender,String recipient) {
+                                     Long legacyCopy,Integer legacyModel,boolean legacyCounter,
+                                     com.wrinklewars.entities.UserAccount sender,com.wrinklewars.entities.UserAccount recipient) {
         String status="PENDING".equals(s.getStatus())&&legacyCounter?"COUNTER_OFFERED":s.getStatus();
-        return new TradeResponse(s.getId(),s.getSenderId(),s.getRecipientId(),status,offered,requested,s.getExpiresAt(),
-            offeredModelId,legacyCopy,legacyModel,sender,recipient,s.getCreatedAt(),s.getAcceptedAt(),s.getCompletedAt());
+        return new TradeResponse(s.getId(),sender==null?null:sender.getId(),recipient==null?null:recipient.getId(),status,offered,requested,s.getExpiresAt(),
+            offeredModelId,legacyCopy,legacyModel,sender==null?"Account eliminato":sender.historicalName(),
+            recipient==null?"Account eliminato":recipient.historicalName(),s.getCreatedAt(),s.getAcceptedAt(),s.getCompletedAt());
     }
 }

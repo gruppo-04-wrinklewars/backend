@@ -27,13 +27,14 @@ public class ProfileController {
     private final CardInstanceRepository instances;
     private final CardCatalogRepository catalog;
     private final PackPurchaseRepository purchases;
-    private final TradeRepository trades;
+    private final ChallengeRepository challenges;
+    private final SocialService social;
     public ProfileController(SessionIdentityService sessionIdentity,AccountService account,
         AuthService auth,EconomyService economy,GameService game,
         CardInstanceRepository instances,CardCatalogRepository catalog,
-        PackPurchaseRepository purchases,TradeRepository trades) {
+        PackPurchaseRepository purchases,ChallengeRepository challenges,SocialService social) {
         this.sessionIdentity=sessionIdentity;this.account=account;this.auth=auth;this.economy=economy;
-        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.trades=trades;
+        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.challenges=challenges;this.social=social;
     }
     @GetMapping("/profile") public AuthResponse profile(HttpServletRequest req) {return AuthResponse.from(sessionIdentity.require(req));}
     @PatchMapping("/profile") public AuthResponse edit(@RequestBody ProfileEditRequest values,HttpServletRequest req) {
@@ -54,9 +55,7 @@ public class ProfileController {
     }
     @GetMapping("/profile/stats") public ProfileStats stats(HttpServletRequest req) {
         int id=sessionIdentity.require(req).getId();
-        var matches=game.matches(id);
-        return new ProfileStats(matches.size(),matches.stream().filter(x -> "VITTORIA".equals(x.get("outcome"))).count(),
-            instances.findByUserId(id).stream().map(CardInstance::getCardId).distinct().count(),catalog.count());
+        return new ProfileStats(challenges.completedCount(id),challenges.wonCount(id),instances.uniqueModelCount(id),catalog.count());
     }
     @GetMapping("/credits") public CreditsResponse credits(HttpServletRequest req) {
         UserAccount u=sessionIdentity.require(req);
@@ -67,11 +66,12 @@ public class ProfileController {
     }
     @GetMapping("/dashboard") public DashboardResponse dashboard(HttpServletRequest req) {
         UserAccount u=sessionIdentity.require(req);int id=u.getId();
+        var battles=game.history(id,0,HistoryPage.RECENT_LIMIT);
+        var latestTrades=social.trades(id,0,HistoryPage.RECENT_LIMIT);
         return new DashboardResponse(AuthResponse.from(u),u.getDailyStreak(),
-            purchases.findByUserIdOrderByPurchasedAtDesc(id).stream().filter(x -> "UNOPENED".equals(x.getStatus())).count(),
-            game.matches(id).stream().limit(5).map(MatchResponse::from).toList(),
-            trades.findAll().stream().filter(x -> Objects.equals(id,x.getSenderId())||Objects.equals(id,x.getRecipientId())).limit(5).map(DashboardTrade::from).toList(),
+            purchases.countByUserIdAndStatus(id,"UNOPENED"),battles,
+            latestTrades.stream().map(DashboardTrade::from).toList(),
             u.getCreditBalance(),game.usedSlotsToday(id),u.getBestStreak(),
-            economy.dailyCredits(id,LocalDate.now(EconomyService.ROMA)),com.wrinklewars.engine.RewardSlotPolicy.DAILY_LIMIT);
+            economy.dailyCredits(id,LocalDate.now(EconomyService.ROMA)),com.wrinklewars.engine.RewardSlotPolicy.DAILY_LIMIT,battles,latestTrades);
     }
 }

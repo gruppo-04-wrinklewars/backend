@@ -5,13 +5,14 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | Endpoint | Response | Notes |
 | --- | --- | --- |
 | GET /api/profile | AuthResponse | Account fields as before; optional names and avatar timestamp |
-| GET /api/profile/stats | ProfileStats | matches, wins, uniqueCards, catalogSize; existing full history |
+| GET /api/profile/stats | ProfileStats | matches, wins, uniqueCards, catalogSize; database aggregates over the entire history |
 | GET /api/credits | CreditsResponse | credits, rewardedMatchesToday, maxRewardedMatches |
 | GET /api/streak | StreakResponse | streak |
-| GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, unopenedPacks, matches, trades, credits, rewardedMatchesToday, maxRewardedMatches; existing history fields retained until group B. See [DASHBOARD.md](DASHBOARD.md). |
+| GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, credits, rewardedMatchesToday, maxRewardedMatches, latestBattles, latestTrades (maximum five); compatibility fields unopenedPacks, matches, trades. See [DASHBOARD.md](DASHBOARD.md). |
 | GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE enabled, AILMENTS disabled |
 | POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; AILMENTS returns 409; see [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md) |
-| GET /api/battles/history, /api/matches | MatchResponse[] | Existing summary shape including historyJson until BE-88/93 |
+| GET /api/battles/history, /api/matches | BattleSummary[] | Completed only; page=0, limit=20 (1–100); no seed/historyJson. Detail separate. |
+| GET /api/trades | TradeResponse[] | Participant only; all statuses; page=0, limit=20 (1–100). |
 | GET /api/matches/{id} | MatchResponse | Existing historyJson string, winnerId nullable, createdAt denotes completion |
 | GET /api/challenges/{id}/progress | RunningBattleProgress or CompletedBattleProgress | Only elapsed turns and rounds; final outcome, winnerId and reason absent before completion |
 | GET/PUT /api/privacy/cookies | CookieResponse | necessary, analytics, marketing, recorded |
@@ -30,7 +31,7 @@ Profile edits, password change, account deletion, staff activation, challenge cr
 
 - Faction: WISE, GRUMBLERS, NOSTALGIC, FORGETFUL. Rarity: PORCELAIN, SILVER, GOLD, DIAMOND. These are also the only map keys in rules rarityLimits and copyLimits; values reflect the configured limits; PORCELAIN total limit is null (unlimited) in the seeded configuration. Type: ELDER, CONSUMABLE. Consumables have null faction, rarity, atk, hp and weight. Seeded category names are Rimedi della nonna, Imprevisti, Cimeli di famiglia (existing database names, not newly invented codes). Pack rarities retains the repeated rarity/category names, and content aggregates the same database quotas. See [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md).
 - Mode: BASE, AILMENTS. Challenge response status: PENDING, IN_PROGRESS (virtual), ACCEPTED (completed), DECLINED, CANCELLED, EXPIRED. Progress status: IN_PROGRESS, COMPLETED. Outcome: VITTORIA, PAREGGIO, SCONFITTA. End reason: HOUSE_POINTS_ZERO, DECK_EXHAUSTED, TURN_LIMIT. Winner may be null for a draw or an erased account; outcome remains authoritative. Legacy stored turn/round fields that were absent are not invented.
-- Trade status: PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED; COUNTER_OFFERED legacy only in TradeResponse. DashboardTrade keeps the existing persisted status and participant IDs/timestamps; BE-88 will standardize the dashboard history with the full participant DTO. Physical identifiers remain private under BE-90/95. Deleted participant IDs are null; name is Account eliminato; deactivated nicknames are retained.
+- Trade status: PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED; COUNTER_OFFERED legacy only in TradeResponse. Dashboard latestTrades uses TradeResponse; legacy trades keeps the compact DashboardTrade fields with persisted status. Physical identifiers remain private under BE-90/95. Deleted participant IDs are null; name is Account eliminato; deactivated nicknames are retained.
 - Pack model code is a dynamic string, not an enum. MEMORIES, MEDALS, RELICS, DRAWER are seeded examples. Purchase status: UNOPENED, OPENED; inventory is unopened only. Publication kind: faq, annuncio (existing lowercase wire values); publication lifecycle: PROGRAMMATO, PUBBLICATO, SCADUTO. Ticket type: CONTACT, SUPPORT. Ticket status: OPENED, IN_PROGRESS, RESOLVED, CLOSED. Consent action: SALVATO, DECLINED.
 - NotificationType enum is authoritative: CHALLENGE_RECEIVED, CHALLENGE_ACCEPTED, CHALLENGE_DECLINED, CHALLENGE_CANCELLED, CHALLENGE_EXPIRED, BATTLE_COMPLETED, TRADE_RECEIVED, TRADE_COUNTER_OFFERED (historical), TRADE_ACCEPTED, TRADE_DECLINED, TRADE_CANCELLED, TRADE_EXPIRED, ANNOUNCEMENT_PUBLISHED, MAINTENANCE_SCHEDULED. Nullable reference IDs are documented; event keys are not exposed.
 - Timestamps use ISO-8601 UTC strings (e.g. 2026-12-06T12:00:00Z); local business-day calculations continue to use Europe/Rome. UI translations are a frontend concern. Dates, IDs and machine values must not be interpreted as localized display labels.

@@ -13,6 +13,12 @@ public record ChallengeResponse(Long id,@Schema(nullable=true) Integer challenge
     public ChallengeResponse withNames(String challenger,String opponent) {
         return new ChallengeResponse(id,challengerId,challengedId,deckId,mode,status,expiresAt,completedAt,challenger,opponent,createdAt,acceptedAt);
     }
+    /** Missing and legacy-erased accounts never expose a participant identifier. */
+    public ChallengeResponse withParticipants(com.wrinklewars.entities.UserAccount challenger,com.wrinklewars.entities.UserAccount opponent) {
+        return new ChallengeResponse(id,challenger==null?null:challenger.getId(),opponent==null?null:opponent.getId(),
+            challenger==null?null:deckId,mode,status,expiresAt,completedAt,challenger==null?"Account eliminato":challenger.historicalName(),
+            opponent==null?"Account eliminato":opponent.historicalName(),createdAt,acceptedAt);
+    }
     public static ChallengeResponse from(Challenge s,boolean running) {
         ChallengeResponse base=from(s);
         return running?new ChallengeResponse(base.id(),base.challengerId(),base.challengedId(),

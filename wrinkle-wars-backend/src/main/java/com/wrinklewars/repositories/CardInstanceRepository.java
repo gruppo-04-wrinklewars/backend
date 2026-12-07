@@ -22,6 +22,8 @@ public interface CardInstanceRepository extends JpaRepository<CardInstance, Long
 
     List<CardInstance> findByUserIdAndStatus(Integer userId, String status);
     List<CardInstance> findByUserId(Integer userId);
+    @org.springframework.data.jpa.repository.Query("select count(distinct c.cardId) from CardInstance c where c.userId=:uid")
+    long uniqueModelCount(@org.springframework.data.repository.query.Param("uid") Integer uid);
     Optional<CardInstance> findFirstByUserIdAndCardIdAndStatus(
             Integer userId, Integer cardId, String status);
 }
