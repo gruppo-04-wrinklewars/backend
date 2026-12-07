@@ -28,16 +28,17 @@ public class AuthService {
     private final GameModeConfigurationRepository gameModes;
     private final PasswordEncoder encoder;
     private final EconomyService economyService;
+    private final RememberMeTokenRepository rememberedTokens;
     public AuthService(UserAccountRepository users,RoleRepository roles,
         CardPackRepository packs,PackPurchaseRepository purchases,
         ElderCardRepository elders,CardInstanceRepository instances,
         DeckRepository decks,DeckCompositionRepository compositions,
         GameModeConfigurationRepository gameModes,
-        PasswordEncoder encoder,EconomyService economyService) {
+        PasswordEncoder encoder,EconomyService economyService,RememberMeTokenRepository rememberedTokens) {
         this.users=users;this.roles=roles;this.packs=packs;
         this.purchases=purchases;this.elders=elders;this.instances=instances;
         this.decks=decks;this.compositions=compositions;this.gameModes=gameModes;
-        this.encoder=encoder;this.economyService=economyService;
+        this.encoder=encoder;this.economyService=economyService;this.rememberedTokens=rememberedTokens;
     }
     /**
      * Validates account data, creates the user and allocates starter resources in one transaction.
@@ -130,6 +131,9 @@ public class AuthService {
         }
         users.save(user);
     }
+    /** Records a successful remembered login inside the caller's locked account transaction. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void recordRememberedLogin(UserAccount lockedUser){updateStreak(lockedUser);}
     /** First staff setup requires verifying the temporary password. */
     @Transactional
     public UserAccount activateStaff(UserAccount user,String name,String surname,String email,
@@ -163,10 +167,15 @@ public class AuthService {
      * Verifies the old password before storing a hash of the replacement password.
      */
     @Transactional
-    public void changePassword(UserAccount user,String oldPassword,String newPassword) {
+    public UserAccount changePassword(UserAccount user,String oldPassword,String newPassword) {
+        String stamp=com.wrinklewars.security.SessionIdentityService.stamp(user);
+        user=users.findForUpdate(user.getId()).orElseThrow(AuthService::bad);
+        em.refresh(user,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if(!user.isActive()||user.isDeleted()||!stamp.equals(com.wrinklewars.security.SessionIdentityService.stamp(user)))throw bad();
         if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");
         if(newPassword==null||newPassword.length()<8||newPassword.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
-        user.setPasswordHash(encoder.encode(newPassword));users.save(user);
+        user.setPasswordHash(encoder.encode(newPassword));users.saveAndFlush(user);
+        rememberedTokens.revokeAll(user.getId());return user;
     }
     private static ResponseStatusException bad() {return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Email o password non valide");}
 }

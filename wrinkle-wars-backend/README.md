@@ -36,9 +36,13 @@ Card and pack images use separate PostgreSQL BYTEA tables with one optional imag
 
 The dashboard adds `bestStreak`, `dailyCredits` and `maxRewardedMatches` while retaining the existing fields. See [DASHBOARD.md](docs/DASHBOARD.md). Recent activity uses `latestBattles` and `latestTrades` (maximum five), and the battle/trade history endpoints use bounded SQL queries. Battle replay remains available only through the match detail.
 
+## Remembered devices (BE-87, group A)
+
+Internal persistent credentials and account-wide/device revocation are implemented in [REMEMBER_ME.md](docs/REMEMBER_ME.md). HTTP opt-in, cookies and session restoration follow in group B; the existing login contract and timeout remain unchanged in group A.
+
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 262 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 274 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 

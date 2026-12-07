@@ -29,6 +29,12 @@ public class UserAccount {
     private String email;
     @Column(nullable = false, length = 255)
     private String passwordHash;
+    /** Private revocation epoch; null preserves existing stamps until the first security change. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length=36)
+    private String authEpoch;
+    public String authEpoch(){return authEpoch;}
+    private void rotateAuthEpoch(){authEpoch=java.util.UUID.randomUUID().toString();}
     // Private recovery state. Never expose through an API, archive or audit payload.
     @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(length = 64, unique = true)
@@ -68,7 +74,7 @@ public class UserAccount {
     public void setBootstrapIdentity(String value) { bootstrapIdentity=value; }
     public boolean isDeleted() { return deletedAt != null; }
     public Instant getDeletedAt() { return deletedAt; }
-    public void setDeletedAt(Instant value) { if (!java.util.Objects.equals(deletedAt, value)) clearPasswordReset(); deletedAt = value; }
+    public void setDeletedAt(Instant value) { if (!java.util.Objects.equals(deletedAt, value)) { clearPasswordReset(); rotateAuthEpoch(); } deletedAt = value; }
     public boolean isGameInitialized() { return Boolean.TRUE.equals(gameInitialized); }
     public void setGameInitialized(boolean value) { gameInitialized = value; }
     public String historicalName() { return isDeleted() ? "Account eliminato" : username; }
@@ -118,20 +124,20 @@ public class UserAccount {
     public String getSurname() { return surname; }
     public void setSurname(String surname) { this.surname = surname; }
     public boolean isActive() { return active; }
-    public void setActive(boolean active) { if (!java.util.Objects.equals(this.active, active)) clearPasswordReset(); this.active = active; }
+    public void setActive(boolean active) { if (!java.util.Objects.equals(this.active, active)) { clearPasswordReset(); rotateAuthEpoch(); } this.active = active; }
     public Instant getDeactivatedAt() { return deactivatedAt; }
     public void setDeactivatedAt(Instant value) { this.deactivatedAt = value; }
     public boolean isStaffSetupRequired() { return Boolean.TRUE.equals(staffSetupRequired); }
     /** Read the nullable staff-onboarding flag. */
     public Boolean getStaffSetupFlag() { return staffSetupRequired; }
-    public void setStaffSetupRequired(boolean required) { if (!java.util.Objects.equals(staffSetupRequired, required)) clearPasswordReset(); this.staffSetupRequired = required; }
+    public void setStaffSetupRequired(boolean required) { if (!java.util.Objects.equals(staffSetupRequired, required)) { clearPasswordReset(); rotateAuthEpoch(); } this.staffSetupRequired = required; }
     public Long getVersion() { return version; }
     public String getEmail() { return email; }
     public void setEmail(String email) { if (!java.util.Objects.equals(this.email, email)) clearPasswordReset(); this.email = email; }
     public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { if (!java.util.Objects.equals(this.passwordHash, passwordHash)) clearPasswordReset(); this.passwordHash = passwordHash; }
+    public void setPasswordHash(String passwordHash) { if (!java.util.Objects.equals(this.passwordHash, passwordHash)) { clearPasswordReset(); rotateAuthEpoch(); } this.passwordHash = passwordHash; }
     public Integer getRoleId() { return roleId; }
-    public void setRoleId(Integer roleId) { if (!java.util.Objects.equals(this.roleId, roleId)) clearPasswordReset(); this.roleId = roleId; }
+    public void setRoleId(Integer roleId) { if (!java.util.Objects.equals(this.roleId, roleId)) { clearPasswordReset(); rotateAuthEpoch(); } this.roleId = roleId; }
     public Integer getCreditBalance() { return creditBalance; }
     public void setCreditBalance(Integer creditBalance) { this.creditBalance = creditBalance; }
     public Integer getDailyStreak() { return dailyStreak; }

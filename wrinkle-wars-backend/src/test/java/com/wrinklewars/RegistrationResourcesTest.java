@@ -55,7 +55,7 @@ class RegistrationResourcesTest {
 
         AuthService service = new AuthService(
             users, roles, packs, purchases, elders, instances, decks, compositions,
-            gameModes, encoder, economyService);
+            gameModes, encoder, economyService, org.mockito.Mockito.mock(com.wrinklewars.repositories.RememberMeTokenRepository.class));
         UserAccount registered = service.register("direttore@example.org", "Direttore",
             "Mario", "Rossi", "password123");
 
