@@ -36,3 +36,8 @@ build/
 
 # Local-only test containing original demo credentials
 StaffBootstrapCredentialsTest.java
+
+# Private local environment overrides
+.env
+.env.*
+!.env.example
