@@ -29,29 +29,32 @@ public class ProfileController {
     private final PackPurchaseRepository purchases;
     private final ChallengeRepository challenges;
     private final SocialService social;
+    private final RememberMeHttp remembered;
     public ProfileController(SessionIdentityService sessionIdentity,AccountService account,
         AuthService auth,EconomyService economy,GameService game,
         CardInstanceRepository instances,CardCatalogRepository catalog,
-        PackPurchaseRepository purchases,ChallengeRepository challenges,SocialService social) {
+        PackPurchaseRepository purchases,ChallengeRepository challenges,SocialService social,RememberMeHttp remembered) {
         this.sessionIdentity=sessionIdentity;this.account=account;this.auth=auth;this.economy=economy;
-        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.challenges=challenges;this.social=social;
+        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.challenges=challenges;this.social=social;this.remembered=remembered;
     }
     @GetMapping("/profile") public AuthResponse profile(HttpServletRequest req) {return AuthResponse.from(sessionIdentity.require(req));}
     @PatchMapping("/profile") public AuthResponse edit(@RequestBody ProfileEditRequest values,HttpServletRequest req) {
         return AuthResponse.from(account.profile(sessionIdentity.require(req),values.name(),values.surname(),values.displayName(),values.email()));
     }
     @PutMapping("/profile/password") @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void password(@RequestBody PasswordChangeRequest body,HttpServletRequest req) {
+    public void password(@RequestBody PasswordChangeRequest body,HttpServletRequest req,HttpServletResponse res) {
         UserAccount user=sessionIdentity.require(req);
         user=auth.changePassword(user,body.currentPassword(),body.newPassword());
         SessionIdentityService.bind(req,user);
+        remembered.clear(req,res);
+        sessionIdentity.recordPresence(req,user);
     }
     @PostMapping("/profile/deactivate") @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deactivate(HttpServletRequest req) {account.deactivate(sessionIdentity.require(req));req.getSession().invalidate();}
+    public void deactivate(HttpServletRequest req,HttpServletResponse res) {account.deactivate(sessionIdentity.require(req));req.getSession().invalidate();remembered.clear(req,res);}
     @DeleteMapping("/profile") @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@RequestBody AccountDeleteRequest body,HttpServletRequest req) {
+    public void delete(@RequestBody AccountDeleteRequest body,HttpServletRequest req,HttpServletResponse res) {
         if(!"ELIMINA".equals(body.confirmation()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scrivi ELIMINA per confermare");
-        account.delete(sessionIdentity.require(req));req.getSession().invalidate();
+        account.delete(sessionIdentity.require(req));req.getSession().invalidate();remembered.clear(req,res);
     }
     @GetMapping("/profile/stats") public ProfileStats stats(HttpServletRequest req) {
         int id=sessionIdentity.require(req).getId();

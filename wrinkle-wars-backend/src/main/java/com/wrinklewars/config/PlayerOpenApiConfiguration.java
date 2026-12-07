@@ -32,6 +32,20 @@ public class PlayerOpenApiConfiguration {
             .addProperty("instance",new StringSchema().example("/api/profile"));
         problem.setRequired(java.util.List.of("type","title","status","detail"));
         api.getComponents().addSchemas("ApiProblem",problem);
+        // The JSON creator accepts Object solely to reject non-boolean inputs explicitly.
+        // Document the public wire contract, not the creator parameter's Java type.
+        var login=api.getComponents().getSchemas().get("LoginRequest");
+        if(login!=null) {
+            var remember=new io.swagger.v3.oas.models.media.BooleanSchema();
+            remember.setDefault(false);
+            remember.setDescription("Optional player-device opt-in for at most 30 days; omitted or null means false; ignored for staff");
+            login.addProperty("rememberMe",remember);
+            if(login.getRequired()!=null) {
+                var required=new java.util.ArrayList<>(login.getRequired());
+                required.remove("rememberMe");
+                login.setRequired(required);
+            }
+        }
         var rules=api.getComponents().getSchemas().get("GameRules");
         if(rules!=null&&rules.getProperties()!=null) {
             Schema<?> limits=(Schema<?>)rules.getProperties().get("rarityLimits");
@@ -66,6 +80,7 @@ public class PlayerOpenApiConfiguration {
         add(api.getPaths().get("/api/privacy/cookies"),"put",400,401,403,409);
         add(api.getPaths().get("/api/auth/register"),"post",400,403,409);
         add(api.getPaths().get("/api/auth/login"),"post",400,401,403);
+        add(api.getPaths().get("/api/auth/logout"),"post",403);
         add(api.getPaths().get("/api/auth/forgot-password"),"post",400,403,429);
         add(api.getPaths().get("/api/auth/reset-password"),"post",400,403,429);
         add(api.getPaths().get("/api/auth/staff/activate"),"post",400,401,403,409);
