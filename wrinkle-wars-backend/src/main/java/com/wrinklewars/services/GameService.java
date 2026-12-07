@@ -407,6 +407,12 @@ public class GameService {
         data.put("outcome",s.outcomeFor(userId));
         data.put("reason",s.getEndReason());
         data.put("historyJson",s.getResultJson());
+        // Decode the stored log only after participant and completion checks. Keep the legacy
+        // string for clients still migrating, including any historical fields not in the DTO.
+        try {
+            Map<?,?> stored=json.readValue(s.getResultJson(),Map.class);
+            data.put("replay",PlayerApiContracts.BattleReplay.from(s.getSeed(),s.getEngineVersion(),s.getAcceptedAt(),s.getCompletedAt(),stored));
+        }catch(com.fasterxml.jackson.core.JsonProcessingException ex){throw new IllegalStateException("Log battaglia corrotto",ex);}
         return data;
     }
 }

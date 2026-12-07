@@ -13,8 +13,8 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; AILMENTS returns 409; see [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md) |
 | GET /api/battles/history, /api/matches | BattleSummary[] | Completed only; page=0, limit=20 (1–100); no seed/historyJson. Detail separate. |
 | GET /api/trades | TradeResponse[] | Participant only; all statuses; page=0, limit=20 (1–100). |
-| GET /api/matches/{id} | MatchResponse | Existing historyJson string, winnerId nullable, createdAt denotes completion |
-| GET /api/challenges/{id}/progress | RunningBattleProgress or CompletedBattleProgress | Only elapsed turns and rounds; final outcome, winnerId and reason absent before completion |
+| GET /api/matches/{id} | MatchResponse | Participant-only completed detail; typed replay with seed, engineVersion, startedAt, completedAt, turns; legacy historyJson string and numeric turns retained; winnerId nullable, createdAt denotes completion; 404/403/409 |
+| GET /api/challenges/{id}/progress | RunningBattleProgress or CompletedBattleProgress | Only elapsed canonical A/B turns and rounds; final outcome, winnerId and reason absent until settlement; see [BATTLE_REPLAY.md](BATTLE_REPLAY.md) |
 | GET/PUT /api/privacy/cookies | CookieResponse | necessary, analytics, marketing, recorded |
 | GET /api/privacy/consents | ConsentResponse[] | id, necessary, analytics, marketing, action, policyVersion, date |
 | POST /api/support/messages | SupportReceipt | ticketId, status, createdAt |

@@ -56,6 +56,8 @@ public class GameController {
         @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int limit,HttpServletRequest request) {
         return game.history(sessionIdentity.require(request).getId(),page,limit);
     }
+    /** Returns the stored replay only to a participant after settlement. */
+    @io.swagger.v3.oas.annotations.Operation(summary="Completed match replay",description="Participant only. Missing match: 404; another player: 403; not completed: 409. replay contains persisted metadata and canonical A/B turns. historyJson remains a deprecated compatibility string; the top-level turns field remains a count.")
     @GetMapping("/matches/{id}") public MatchResponse match(@PathVariable Long id,HttpServletRequest request) {
         return MatchResponse.from(game.match(sessionIdentity.require(request).getId(),challenges.findById(id).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Partita non trovata"))));
     }

@@ -154,7 +154,7 @@ class DashboardHistoryPostgresTest {
         b.setActive(false);b.setDeactivatedAt(Instant.now());users.saveAndFlush(b);var s=session(a);
         var row=read("/api/battles/history",s).get(0);assertEquals(b.getId().intValue(),row.path("opponentId").asInt());assertEquals(b.getUsername(),row.path("opponentName").asText());
         assertEquals(b.getUsername(),read("/api/trades/"+t.getId(),s).path("senderName").asText());
-        var detail=read("/api/matches/"+c.getId(),s);assertEquals(42,detail.path("seed").asInt());assertTrue(detail.path("historyJson").isTextual());
+        var detail=read("/api/matches/"+c.getId(),s);assertEquals(42,detail.path("seed").asInt());assertTrue(detail.path("historyJson").isTextual());assertTrue(detail.path("replay").isObject());assertTrue(detail.path("replay").path("turns").isArray());
         mvc.perform(get("/api/matches/"+c.getId()).session(session(other))).andExpect(status().isForbidden());
         mvc.perform(get("/api/matches/"+pending(a,other).getId()).session(s)).andExpect(status().isConflict());
     }

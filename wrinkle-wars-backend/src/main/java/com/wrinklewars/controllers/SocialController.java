@@ -46,6 +46,8 @@ public class SocialController {
         if(!currentId.equals(s.getChallengerId())&&!currentId.equals(s.getOpponentId()))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return social.challengeResponse(s);
     }
+    /** Returns elapsed turns in canonical challenger/opponent order, without a premature result. */
+    @io.swagger.v3.oas.annotations.Operation(summary="Participant battle progress",description="IN_PROGRESS is virtual; COMPLETED appears only after settlement. Only elapsed turns are returned, in canonical A/B order. Use isChallenger to orient them. outcome, winnerId and reason are absent until completion.")
     @GetMapping("/challenges/{id}/progress") public BattleProgress progress(@PathVariable Long id,HttpServletRequest request) {
         return BattleProgress.from(social.battleProgress(current.require(request).getId(),id));
     }

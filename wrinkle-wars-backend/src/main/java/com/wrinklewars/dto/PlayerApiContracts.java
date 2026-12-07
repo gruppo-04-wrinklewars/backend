@@ -63,17 +63,27 @@ public final class PlayerApiContracts {
         @Schema(description="Daily reward slot limit") int maxRewardedMatches,
         @Schema(description="At most five completed battles, newest completion first") List<BattleSummary> latestBattles,
         @Schema(description="At most five trade proposals, newest creation first") List<TradeResponse> latestTrades) {}
-    /** Keeps the existing historical JSON string until the dedicated history/detail tasks. */
+    /** Completed match detail; replay is typed and the legacy string remains available during client migration. */
     public record MatchResponse(Long id,Long seed,String opponentName,
         @Schema(allowableValues={"BASE","AILMENTS"}) String mode,@JsonProperty("isChallenger") boolean isChallenger,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,
         int playerHousePoints,int opponentHousePoints,int turns,@Schema(nullable=true) Integer winnerId,
         @Schema(allowableValues={"VITTORIA","PAREGGIO","SCONFITTA"}) String outcome,
         @Schema(allowableValues={"HOUSE_POINTS_ZERO","DECK_EXHAUSTED","TURN_LIMIT"}) String reason,
-        @Schema(description="Persisted battle log JSON encoded as a string (legacy contract)") String historyJson) {
+        @Schema(deprecated=true,description="Legacy persisted battle log JSON encoded as a string; use replay") String historyJson,
+        @Schema(description="Structured persisted replay; turns are in canonical challenger/opponent orientation") BattleReplay replay) {
         public static MatchResponse from(Map<String,Object> row) {
             return new MatchResponse(((Number)row.get("id")).longValue(),longOrNull(row,"seed"),(String)row.get("opponentName"),(String)row.get("mode"),
                 (Boolean)row.get("isChallenger"),(Instant)row.get("createdAt"),intValue(row,"playerHousePoints"),intValue(row,"opponentHousePoints"),
-                intValue(row,"turns"),intOrNull(row,"winnerId"),(String)row.get("outcome"),(String)row.get("reason"),(String)row.get("historyJson"));
+                intValue(row,"turns"),intOrNull(row,"winnerId"),(String)row.get("outcome"),(String)row.get("reason"),(String)row.get("historyJson"),(BattleReplay)row.get("replay"));
+        }
+    }
+    /** Structured replay uses persisted metadata and canonical engine turns, never a new simulation. */
+    public record BattleReplay(Long seed,String engineVersion,
+        @JsonFormat(shape=JsonFormat.Shape.STRING) Instant startedAt,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant completedAt,
+        List<BattleTurn> turns) {
+        public static BattleReplay from(Long seed,String engineVersion,Instant startedAt,Instant completedAt,Map<?,?> row) {
+            List<BattleTurn> turns=row.get("turns")==null?List.of():list(row,"turns").stream().map(x->BattleTurn.from((Map<?,?>)x)).toList();
+            return new BattleReplay(seed,engineVersion,startedAt,completedAt,turns);
         }
     }
     // Older stored battle logs can omit fields. Do not invent values for them.
