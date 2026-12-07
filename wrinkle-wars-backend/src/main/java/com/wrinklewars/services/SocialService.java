@@ -40,7 +40,8 @@ public class SocialService {
         this.acceptedCards=acceptedCards;this.transfers=transfers;this.gameService=gameService;this.em=em;this.notifications=notifications;
     }
     public ChallengeResponse challengeResponse(Challenge challenge) {
-        return ChallengeResponse.from(challenge,"PENDING".equals(challenge.getStatus())&&gameService.isRunning(challenge.getId())).withNames(playerName(challenge.getChallengerId()),playerName(challenge.getOpponentId()));
+        return ChallengeResponse.from(challenge,"PENDING".equals(challenge.getStatus())&&gameService.isRunning(challenge.getId()))
+            .withParticipants(historicalParticipant(challenge.getChallengerId()),historicalParticipant(challenge.getOpponentId()));
     }
     public Map<String,Object> battleProgress(Integer userId,Long id) {return gameService.progress(userId,id);}
     private boolean fighting(Integer userId) {
@@ -56,7 +57,7 @@ public class SocialService {
         return users.findById(recipientId).filter(u -> u.isActive()&&!u.isDeleted()&&!u.isStaffSetupRequired())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));
     }
-    private String playerName(Integer id){return id==null?"Account eliminato":users.findById(id).map(UserAccount::historicalName).orElse("Account eliminato");}
+    private UserAccount historicalParticipant(Integer id){return id==null?null:users.findById(id).filter(u -> !u.isDeleted()).orElse(null);}
     private void lockUser(Integer id){users.findForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));}
     /**
      * Locks both participant accounts in stable identifier order to avoid inconsistent concurrent updates.
@@ -77,7 +78,7 @@ public class SocialService {
         requireActive(senderId);
         other(senderId,recipientId);
         expire();
-        if(challenges.findAll().stream().anyMatch(s -> senderId.equals(s.getChallengerId())&&"PENDING".equals(s.getStatus())&&!gameService.isRunning(s.getId())))
+        if(challenges.findByChallengerIdAndStatus(senderId,"PENDING").stream().anyMatch(s -> !gameService.isRunning(s.getId())))
             throw conflict("Puoi avere una sola sfida inviata in attesa");
         Deck deck=gameService.ownedDeck(senderId,deckId);
         if(!(boolean)gameService.validate(senderId,gameService.ids(deckId)).get("valid"))throw conflict("Mazzo non valido");
@@ -186,11 +187,11 @@ public class SocialService {
         if(can==0)throw conflict("Carta impiegata in un mazzo o bloccata");
         return card;
     }
+    /** Same participant DTO and expiration semantics for lists and dashboard. */
     @Transactional
-    public List<TradeResponse> trades(Integer userId) {
-        expire();return trades.findAll().stream()
-            .filter(s -> userId.equals(s.getSenderId())||userId.equals(s.getRecipientId()))
-            .sorted(Comparator.comparing(Trade::getCreatedAt).reversed()).map(s -> response(s,userId)).toList();
+    public List<TradeResponse> trades(Integer userId,int page,int limit) {
+        var bounds=HistoryPage.of(page,limit);
+        expire();return trades.history(userId,bounds).stream().map(s -> response(s,userId)).toList();
     }
     private static boolean eligiblePlayer(UserAccount u) {
         return u.isActive()&&!u.isDeleted()&&!u.isStaffSetupRequired();
@@ -358,7 +359,7 @@ public class SocialService {
         Long offeredVisible=offered!=null&&viewer.equals(s.getSenderId())&&viewer.equals(offered.getUserId())?offered.getId():null;
         Long legacyVisible=legacyCopy!=null&&viewer.equals(s.getRecipientId())&&viewer.equals(legacyCopy.getUserId())?legacyCopy.getId():null;
         return TradeResponse.from(s,offeredVisible,requested,offered==null?null:offered.getCardId(),legacyVisible,
-            legacyCopy==null?null:legacyCopy.getCardId(),legacy.isPresent(),playerName(s.getSenderId()),playerName(s.getRecipientId()));
+            legacyCopy==null?null:legacyCopy.getCardId(),legacy.isPresent(),historicalParticipant(s.getSenderId()),historicalParticipant(s.getRecipientId()));
     }
     /**
      * Explicit, idempotent upgrade for old open negotiations. Never interprets a historical
@@ -391,9 +392,8 @@ public class SocialService {
             if("PENDING".equals(t.getStatus())){t.setStatus("CANCELLED");trades.save(t);releaseTrade(t);
                 notifications.trade(NotificationType.TRADE_CANCELLED,userId.equals(t.getSenderId())?t.getRecipientId():t.getSenderId(),userId,t.getId());}
         }
-        for(Challenge candidate:challenges.findByChallengerIdOrOpponentIdOrderByCreatedAtDesc(userId,userId)) {
-            if(!"PENDING".equals(candidate.getStatus()))continue;
-            Challenge c=challenges.findForUpdate(candidate.getId()).orElseThrow();
+        for(Long challengeId:challenges.pendingIdsForParticipant(userId)) {
+            Challenge c=challenges.findForUpdate(challengeId).orElseThrow();
             if("PENDING".equals(c.getStatus())&&!gameService.isRunning(c.getId())) {
                 c.setStatus("CANCELLED");challenges.saveAndFlush(c);gameService.release(c);
                 notifications.challenge(NotificationType.CHALLENGE_CANCELLED,userId.equals(c.getChallengerId())?c.getOpponentId():c.getChallengerId(),userId,c.getId());
@@ -412,8 +412,8 @@ public class SocialService {
                 expireTrade(t);
             }
         }
-        for(Challenge candidate:challenges.findAll())if("PENDING".equals(candidate.getStatus())&&!gameService.isRunning(candidate.getId())&&!now.isBefore(candidate.getExpiresAt())) {
-            Challenge s=challenges.findForUpdate(candidate.getId()).orElseThrow();
+        for(Long challengeId:challenges.expiredPendingIds(now))if(!gameService.isRunning(challengeId)) {
+            Challenge s=challenges.findForUpdate(challengeId).orElseThrow();
             if("PENDING".equals(s.getStatus())&&!gameService.isRunning(s.getId())&&!now.isBefore(s.getExpiresAt())) {
                 s.setStatus("EXPIRED");challenges.saveAndFlush(s);gameService.release(s);
                 notifyChallengeExpiry(s);

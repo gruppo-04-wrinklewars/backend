@@ -363,12 +363,15 @@ public class GameService {
     }
     private List<String> previousOpponents(Integer userId, Instant completedAt, Long excludedId) {
         LocalDate day=completedAt.atZone(EconomyService.ROMA).toLocalDate();
-        return challenges.findByChallengerIdOrOpponentIdOrderByCreatedAtDesc(userId,userId).stream()
-            .filter(c -> !Objects.equals(c.getId(),excludedId) && "COMPLETED".equals(c.getStatus()) && c.getCompletedAt()!=null
-                && c.getCompletedAt().atZone(EconomyService.ROMA).toLocalDate().equals(day))
+        return challenges.dailyRewardRows(userId,day.atStartOfDay(EconomyService.ROMA).toInstant(),
+                day.plusDays(1).atStartOfDay(EconomyService.ROMA).toInstant()).stream()
+            .filter(c -> !Objects.equals(c.getId(),excludedId))
             .filter(c -> excludedId==null || c.getCompletedAt().isBefore(completedAt) ||
                 (c.getCompletedAt().equals(completedAt) && c.getId().compareTo(excludedId)<0))
-            .map(c -> c.opponentSlotKey(userId)).distinct().toList();
+            .map(c -> {
+                Integer opponent=userId.equals(c.getChallengerId())?c.getOpponentId():c.getChallengerId();
+                return opponent!=null?"user:"+opponent:"erased:"+(c.getErasedOpponentSlotKey()==null?c.getId():c.getErasedOpponentSlotKey());
+            }).distinct().toList();
     }
     /**
      * Counts distinct opponents for the applicable daily reward window.
@@ -384,9 +387,10 @@ public class GameService {
         UserAccount user=users.findById(userId).orElseThrow();
         if(!user.isDeleted()) economyService.recordTransaction(user,reward,"CHALLENGE_REWARD",challenge.getId(),null,opponent);
     }
-    public List<Map<String,Object>> matches(Integer userId) {
-        return challenges.findByChallengerIdOrOpponentIdOrderByCreatedAtDesc(userId,userId).stream()
-            .filter(s -> "COMPLETED".equals(s.getStatus())).map(s -> match(userId,s)).toList();
+    /** Reads only completed battle summary fields with a SQL-level limit. */
+    @Transactional(readOnly=true)
+    public List<BattleSummary> history(Integer userId,int page,int limit) {
+        return challenges.history(userId,HistoryPage.of(page,limit)).stream().map(BattleSummary::from).toList();
     }
     public Map<String,Object> match(Integer userId,Challenge s) {
         if(!userId.equals(s.getChallengerId())&&!userId.equals(s.getOpponentId()))

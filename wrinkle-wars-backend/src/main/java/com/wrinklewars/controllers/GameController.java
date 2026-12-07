@@ -49,8 +49,10 @@ public class GameController {
     }
     @DeleteMapping("/decks/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id,HttpServletRequest request){game.delete(sessionIdentity.require(request).getId(),id);}
-    @GetMapping({"/matches","/battles/history"}) public List<MatchResponse> matches(HttpServletRequest request) {
-        return game.matches(sessionIdentity.require(request).getId()).stream().map(MatchResponse::from).toList();
+    @io.swagger.v3.oas.annotations.Operation(summary="Completed battle summaries",description="Participant only. Page is zero-based; limit defaults to 20 (1–100). Ordered by completedAt DESC, id DESC. Replay only at GET /api/matches/{id}.")
+    @GetMapping({"/matches","/battles/history"}) public List<BattleSummary> matches(
+        @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int limit,HttpServletRequest request) {
+        return game.history(sessionIdentity.require(request).getId(),page,limit);
     }
     @GetMapping("/matches/{id}") public MatchResponse match(@PathVariable Long id,HttpServletRequest request) {
         return MatchResponse.from(game.match(sessionIdentity.require(request).getId(),challenges.findById(id).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Partita non trovata"))));

@@ -32,13 +32,13 @@ The rules response uses the configured rarity limits (`null` means unlimited); v
 
 Card and pack images use separate PostgreSQL BYTEA tables with one optional image per model. The JSON contract returns relative image URLs or null, never legacy external URLs. Authorized staff upload validated PNG/JPEG/WebP files up to 10 MiB through dedicated multipart endpoints; the avatar limit remains 2 MiB. See [CATALOG_IMAGES.md](docs/CATALOG_IMAGES.md). The optional original-artwork bundle is prepared from an explicitly reviewed frontend Git revision with `tools/prepare_catalog_artwork.py` and imported automatically at startup; previously managed images are never overwritten or restored. See the same guide for the check-only command and the remaining asset acquisition step. The 65 updated elder images have not yet been bundled: the old frontend assets must not be used.
 
-## Dashboard economy (BE-88, group A)
+## Dashboard economy and history (BE-88)
 
-The dashboard adds `bestStreak`, `dailyCredits` and `maxRewardedMatches` while retaining the existing fields. See [DASHBOARD.md](docs/DASHBOARD.md). History projections and pagination follow in group B.
+The dashboard adds `bestStreak`, `dailyCredits` and `maxRewardedMatches` while retaining the existing fields. See [DASHBOARD.md](docs/DASHBOARD.md). Recent activity uses `latestBattles` and `latestTrades` (maximum five), and the battle/trade history endpoints use bounded SQL queries. Battle replay remains available only through the match detail.
 
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 250 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 262 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 

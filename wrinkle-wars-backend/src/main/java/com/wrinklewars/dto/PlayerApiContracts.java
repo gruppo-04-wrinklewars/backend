@@ -20,7 +20,7 @@ public final class PlayerApiContracts {
     public record StaffActivationRequest(String name,String surname,String email,String currentPassword,String newPassword) {}
     public record CsrfResponse(String token) {}
     public record MessageResponse(String message) {}
-    public record ProfileStats(int matches,long wins,long uniqueCards,long catalogSize) {}
+    public record ProfileStats(long matches,long wins,long uniqueCards,long catalogSize) {}
     public record CreditsResponse(int credits,int rewardedMatchesToday,int maxRewardedMatches) {}
     public record StreakResponse(int streak) {}
     public record GameModeResponse(GameMode code,String name,boolean enabled) {}
@@ -52,13 +52,17 @@ public final class PlayerApiContracts {
     public record DashboardTrade(Long id,@Schema(nullable=true) Integer senderId,@Schema(nullable=true) Integer recipientId,
         @Schema(allowableValues={"PENDING","ACCEPTED","DECLINED","CANCELLED","EXPIRED"}) String status,
         @JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant expiresAt,@Schema(nullable=true) @JsonFormat(shape=JsonFormat.Shape.STRING) Instant acceptedAt,@Schema(nullable=true) @JsonFormat(shape=JsonFormat.Shape.STRING) Instant completedAt) {
-        public static DashboardTrade from(Trade t) {return new DashboardTrade(t.getId(),t.getSenderId(),t.getRecipientId(),t.getStatus(),t.getCreatedAt(),t.getExpiresAt(),t.getAcceptedAt(),t.getCompletedAt());}
+        public static DashboardTrade from(TradeResponse t) {return new DashboardTrade(t.id(),t.senderId(),t.recipientId(),
+            "COUNTER_OFFERED".equals(t.status())?"PENDING":t.status(),t.createdAt(),t.expiresAt(),t.acceptedAt(),t.completedAt());}
     }
-    public record DashboardResponse(AuthResponse user,int streak,long unopenedPacks,List<MatchResponse> matches,
-        List<DashboardTrade> trades,int credits,int rewardedMatchesToday,
+    public record DashboardResponse(AuthResponse user,int streak,long unopenedPacks,
+        @Schema(deprecated=true,description="Compatibility alias of latestBattles; replay is available only in the match detail") List<BattleSummary> matches,
+        @Schema(deprecated=true,description="Legacy compact trade fields; use latestTrades") List<DashboardTrade> trades,int credits,int rewardedMatchesToday,
         @Schema(description="Highest recorded login streak; legacy accounts start from their known current streak") int bestStreak,
         @Schema(description="Positive DAILY_LOGIN and CHALLENGE_REWARD credits earned today in Europe/Rome") long dailyCredits,
-        @Schema(description="Daily reward slot limit") int maxRewardedMatches) {}
+        @Schema(description="Daily reward slot limit") int maxRewardedMatches,
+        @Schema(description="At most five completed battles, newest completion first") List<BattleSummary> latestBattles,
+        @Schema(description="At most five trade proposals, newest creation first") List<TradeResponse> latestTrades) {}
     /** Keeps the existing historical JSON string until the dedicated history/detail tasks. */
     public record MatchResponse(Long id,Long seed,String opponentName,
         @Schema(allowableValues={"BASE","AILMENTS"}) String mode,@JsonProperty("isChallenger") boolean isChallenger,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,

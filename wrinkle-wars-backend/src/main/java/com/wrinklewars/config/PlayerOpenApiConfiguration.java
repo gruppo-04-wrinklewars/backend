@@ -57,6 +57,7 @@ public class PlayerOpenApiConfiguration {
         add(api.getPaths().get("/api/profile"),"patch",400,401,403,409);
         add(api.getPaths().get("/api/profile"),"delete",400,401,403,409);
         for(String path:java.util.List.of("/api/profile/stats","/api/credits","/api/streak","/api/dashboard","/api/privacy/cookies","/api/privacy/consents","/api/battles/history","/api/matches","/api/auth/me","/api/inventory/packs","/api/collection","/api/shop/collection","/api/decks","/api/my-decks","/api/challenges","/api/trades","/api/notifications","/api/notifications/unread-count"))add(api.getPaths().get(path),"get",401,403);
+        for(String path:java.util.List.of("/api/battles/history","/api/matches","/api/trades"))add(api.getPaths().get(path),"get",400);
         for(String path:java.util.List.of("/api/matches/{id}","/api/challenges/{id}/progress"))add(api.getPaths().get(path),"get",400,401,403,404,409);
         for(String path:java.util.List.of("/api/challenges/{id}","/api/trades/{id}","/api/users/{id}/tradable-cards","/api/support/messages/{id}/replies","/api/decks/{id}"))add(api.getPaths().get(path),"get",400,401,403,404);
         add(api.getPaths().get("/api/cards/{id}"),"get",400,404);
