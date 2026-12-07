@@ -37,3 +37,5 @@ Two nullable columns on `users` hold the SHA-256 token digest (unique) and expir
 The queue is bounded (64 waiting requests); per-network-address limits are 5 requests and 20 reset attempts per ten minutes in one backend process. Behind a reverse proxy, `getRemoteAddr()` can be the shared proxy address; configure trusted proxy handling separately before scaling. Limits reset on process restart; no forwarded headers are blindly trusted. Mail delivery occurs after commit in a bounded worker, and unknown accounts follow the same HTTP response path. No durable mail queue is provided. If delivery fails, the user may request a new link after the cooldown. The email provider necessarily receives the email address and one-time link; review its data protection settings before enabling real delivery.
 
 Staff still awaiting initial activation, inactive accounts and deleted accounts are ineligible. Activated staff can recover their passwords using their configured email.
+
+New passwords use the shared BCrypt policy: at least eight characters and at most 72 UTF-8 bytes. Invalid input does not consume a valid recovery token.

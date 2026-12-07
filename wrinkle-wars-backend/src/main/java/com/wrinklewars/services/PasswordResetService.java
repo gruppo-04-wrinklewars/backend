@@ -48,8 +48,7 @@ public class PasswordResetService {
     @Transactional
     public void reset(String token, String password) {
         if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) throw invalid();
-        if (password == null || password.length() < 8 || password.length() > 72
-                || password.getBytes(StandardCharsets.UTF_8).length > 72)
+        if (!PasswordPolicy.valid(password,8))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nuova password non valida");
         String hash = hash(token);
         UserAccount user = users.findByResetTokenForUpdate(hash).orElse(null);
