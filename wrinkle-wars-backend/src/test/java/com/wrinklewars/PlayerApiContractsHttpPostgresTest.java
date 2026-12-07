@@ -96,7 +96,7 @@ class PlayerApiContractsHttpPostgresTest {
         trades.saveAndFlush(new Trade(outsider.getId(),b.getId(),Instant.now().plusSeconds(3600)));
         var s=session(a);
         mvc.perform(get("/api/battles/history").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$",hasSize(1))).andExpect(jsonPath("$[0].id").value(m.getId().intValue())).andExpect(jsonPath("$[0].outcome").value("PAREGGIO"));
-        mvc.perform(get("/api/matches/"+m.getId()).session(s)).andExpect(status().isOk()).andExpect(jsonPath("$.historyJson").isString()).andExpect(jsonPath("$.isChallenger").value(true)).andExpect(jsonPath("$.winnerId").value(nullValue()));
+        mvc.perform(get("/api/matches/"+m.getId()).session(s)).andExpect(status().isOk()).andExpect(jsonPath("$.historyJson").isString()).andExpect(jsonPath("$.replay.turns[0].rounds[0].playerCard").value("A")).andExpect(jsonPath("$.isChallenger").value(true)).andExpect(jsonPath("$.winnerId").value(nullValue()));
         mvc.perform(get("/api/dashboard").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$.trades",hasSize(1))).andExpect(jsonPath("$.trades[0]",aMapWithSize(8))).andExpect(jsonPath("$.trades[0].id").value(t.getId().intValue())).andExpect(jsonPath("$.trades[0].offeredCardId").doesNotExist());
         problem(mvc.perform(get("/api/matches/"+m.getId()).session(session(outsider))),403);
     }
