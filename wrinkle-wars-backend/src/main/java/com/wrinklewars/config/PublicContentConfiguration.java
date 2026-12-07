@@ -61,6 +61,28 @@ public class PublicContentConfiguration {
      pages.save(new StaticPage(marker,"FAQ trade update","BE-95 trade update completed"));
    }catch(IOException ex){throw new IllegalStateException("Could not apply the trade FAQ update",ex);}
  });}
+ /** Updates only the audited BE-91 answers; an edited or withdrawn FAQ is never overwritten or restored. */
+ @Bean @Order(43) CommandLineRunner contentFaqUpdate(StaticPageRepository pages,org.springframework.transaction.PlatformTransactionManager tx){return args->new TransactionTemplate(tx).executeWithoutResult(status->{
+   final String marker="ww-faq-be91-content";
+   if(pages.findBySlug(marker).isPresent())return;
+   try {
+     var current=readFaqRows("faq-original.tsv");
+     for(var entry:readFaqRows("faq-be91-previous.tsv").entrySet()) {
+       String slug=entry.getKey();FaqRow previous=entry.getValue();FaqRow next=java.util.Objects.requireNonNull(current.get(slug));
+       if(!java.util.Objects.equals(previous.title(),next.title())||!java.util.Objects.equals(previous.group(),next.group()))
+         throw new IllegalStateException("BE-91 update must preserve title and group: "+slug);
+       var existing=pages.findBySlugForUpdate(slug);
+       if(existing.isEmpty())continue;
+       StaticPage p=existing.get();if(next.matches(p))continue;
+       if(!previous.matches(p)||!java.util.Objects.equals(p.getCreatedAt(),p.getUpdatedAt())||p.getPublishAt()!=null||p.getExpireAt()!=null) {
+         System.getLogger(PublicContentConfiguration.class.getName()).log(System.Logger.Level.WARNING,"BE-91 FAQ left unchanged; staff review required: {0}",slug);
+         continue;
+       }
+       p.setContent(next.content());p.setUpdatedAt(java.time.Instant.now());pages.save(p);
+     }
+     pages.save(new StaticPage(marker,"FAQ content update","BE-91 content update completed"));
+   }catch(IOException ex){throw new IllegalStateException("Could not apply the BE-91 FAQ update",ex);}
+ });}
  private record FaqRow(String title,String content,String group) {
    boolean matches(StaticPage p){return java.util.Objects.equals(title,p.getTitle())&&java.util.Objects.equals(content,p.getContent())&&java.util.Objects.equals(group,p.getMetaDescription());}
  }

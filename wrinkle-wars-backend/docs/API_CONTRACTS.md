@@ -21,7 +21,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | GET /api/support/messages | SupportItem[] | id, type, subject, message, status, createdAt; owner scoped |
 | GET /api/support/messages/{id}/replies | SupportReply[] | id, text, createdAt, authorId; owner scoped |
 | GET /api/public/maintenance, PUT /api/backoffice/maintenance | MaintenanceResponse | active, scheduled; startsAt, endsAt, message omitted when no window exists |
-| GET /api/public/publications | PublicationResponse[] | id, kind, title, content, group; existing ordering |
+| GET /api/public/publications | PublicationResponse[] | id, kind (faq/annuncio), title, content, group, order (one-based position); original FAQs first in numeric seed order, new FAQs by creation and ID, existing announcement visibility/order |
 | GET /api/auth/csrf | CsrfResponse | token; no remembered identity restoration |
 | POST /api/auth/login | AuthResponse | Optional boolean rememberMe defaults to false; USER only; cookie issued separately from JSON |
 | GET /api/auth/me | AuthResponse | Current session or restored remembered device; invalid credentials return 401/403 |
@@ -51,4 +51,4 @@ The HTTP session cookie and session CSRF token remain authoritative for ordinary
 
 ## Scope and next work
 
-Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
+Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md), and BE-91 group A in [FAQ_PUBLICATIONS.md](FAQ_PUBLICATIONS.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
