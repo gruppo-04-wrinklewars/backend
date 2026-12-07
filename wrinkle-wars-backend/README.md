@@ -48,9 +48,13 @@ Authenticated accounts can read visible player avatars using `GET /api/users/{id
 
 `GET /api/public/publications` provides the 228 original FAQ (unless explicitly withdrawn), staff-created FAQ and currently visible announcements. The additive `order` field is a one-based position; `group` retains its three-level category. The selective BE-91 FAQ update preserves staff edits and withdrawals. See [FAQ_PUBLICATIONS.md](docs/FAQ_PUBLICATIONS.md).
 
+## Maintenance and game modes (BE-91, group B)
+
+`GET /api/public/maintenance` and `GET /api/game-modes` are public. Active maintenance blocks selected game mutations, not reads, deck validation or authorized challenge/trade rejection and cancellation. Rissa remains enabled and Acciacchi disabled. See [MAINTENANCE_MODES.md](docs/MAINTENANCE_MODES.md).
+
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 317 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 329 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 
