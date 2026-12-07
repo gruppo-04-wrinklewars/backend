@@ -57,8 +57,16 @@ public final class BackofficeApiContracts {
         @Schema(allowableValues={"OPENED","IN_PROGRESS","RESOLVED","CLOSED"}) String status,String email,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,List<BackofficeTicketReply> replies) {}
     public record BackofficeTicketPage(List<BackofficeTicket> items,int page,int size,long total,int totalPages) {}
     public record TicketMutation(Long id,@Schema(allowableValues={"OPENED","IN_PROGRESS","RESOLVED","CLOSED"}) String status) {}
-    public record TicketReplyRequest(String message) {}
-    public record TicketStatusRequest(@Schema(allowableValues={"OPENED","IN_PROGRESS","RESOLVED","CLOSED"}) String status) {}
+    /** Strict ticket reply input: only a literal JSON string is accepted. */
+    public record TicketReplyRequest(@Schema(requiredMode=Schema.RequiredMode.REQUIRED,description="Reply text, 2 to 8000 characters after stripping") String message) {
+        @JsonCreator(mode=JsonCreator.Mode.DELEGATING)
+        public static TicketReplyRequest read(Map<String,Object> raw){BackofficeApiContracts.supplied(raw,"message");return new TicketReplyRequest(textInput(raw.get("message")));}
+    }
+    /** Strict ticket status input; allowed values are validated by the controller. */
+    public record TicketStatusRequest(@Schema(allowableValues={"OPENED","IN_PROGRESS","RESOLVED","CLOSED"},requiredMode=Schema.RequiredMode.REQUIRED) String status) {
+        @JsonCreator(mode=JsonCreator.Mode.DELEGATING)
+        public static TicketStatusRequest read(Map<String,Object> raw){BackofficeApiContracts.supplied(raw,"status");return new TicketStatusRequest(textInput(raw.get("status")));}
+    }
     public record AuditItem(Long id,Integer actor,String action,String table,String record,String details,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant date) {
         static AuditItem from(Map<String,Object> r){return new AuditItem(l(r,"id"),ni(r,"actor"),t(r,"action"),t(r,"table"),t(r,"record"),t(r,"details"),BackofficeApiContracts.date(r,"date"));}
     }
