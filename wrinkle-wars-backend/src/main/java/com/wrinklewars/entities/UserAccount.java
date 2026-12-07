@@ -81,6 +81,9 @@ public class UserAccount {
     private Long version;
     @Column(nullable = false)
     private Integer dailyStreak;
+    /** Highest recorded streak; existing rows receive a zero default before startup backfill. */
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private Integer bestStreak = 0;
     private Instant lastLoginAt;
     @Column(nullable = false)
     private Instant createdAt;
@@ -132,7 +135,14 @@ public class UserAccount {
     public Integer getCreditBalance() { return creditBalance; }
     public void setCreditBalance(Integer creditBalance) { this.creditBalance = creditBalance; }
     public Integer getDailyStreak() { return dailyStreak; }
-    public void setDailyStreak(Integer dailyStreak) { this.dailyStreak = dailyStreak; }
+    /** Retains the previous record even when the daily streak restarts. */
+    public void setDailyStreak(Integer dailyStreak) {
+        this.bestStreak = Math.max(getBestStreak(), dailyStreak);
+        this.dailyStreak = dailyStreak;
+    }
+    public int getBestStreak() {
+        return Math.max(bestStreak == null ? 0 : bestStreak, dailyStreak == null ? 0 : dailyStreak);
+    }
     public Instant getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
     public Instant getCreatedAt() { return createdAt; }

@@ -14,6 +14,11 @@ import org.springframework.core.io.ClassPathResource;
 /** Idempotently initialize lookup rows and the 80 original card records. */
 @Configuration
 public class GameDataConfiguration {
+    /** Idempotent targeted upgrade of the streak record, after Hibernate adds the column. */
+    @Bean @org.springframework.core.annotation.Order(14)
+    CommandLineRunner initializeBestStreak(UserAccountRepository users) {
+        return args -> users.initializeBestStreak();
+    }
     /**
      * Seeds missing roles, catalog lookups and pack definitions before later startup runners.
      * Imports the original card CSV only when the card catalog is empty.

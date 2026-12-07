@@ -8,7 +8,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | GET /api/profile/stats | ProfileStats | matches, wins, uniqueCards, catalogSize; existing full history |
 | GET /api/credits | CreditsResponse | credits, rewardedMatchesToday, maxRewardedMatches |
 | GET /api/streak | StreakResponse | streak |
-| GET /api/dashboard | DashboardResponse | user, streak, unopenedPacks, matches, trades, credits, rewardedMatchesToday; existing maximum five history rows; no raw Trade entity |
+| GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, unopenedPacks, matches, trades, credits, rewardedMatchesToday, maxRewardedMatches; existing history fields retained until group B. See [DASHBOARD.md](DASHBOARD.md). |
 | GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE enabled, AILMENTS disabled |
 | POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; AILMENTS returns 409; see [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md) |
 | GET /api/battles/history, /api/matches | MatchResponse[] | Existing summary shape including historyJson until BE-88/93 |

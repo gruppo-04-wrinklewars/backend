@@ -60,7 +60,7 @@ public class ProfileController {
     }
     @GetMapping("/credits") public CreditsResponse credits(HttpServletRequest req) {
         UserAccount u=sessionIdentity.require(req);
-        return new CreditsResponse(u.getCreditBalance(),game.usedSlotsToday(u.getId()),3);
+        return new CreditsResponse(u.getCreditBalance(),game.usedSlotsToday(u.getId()),com.wrinklewars.engine.RewardSlotPolicy.DAILY_LIMIT);
     }
     @GetMapping("/streak") public StreakResponse streak(HttpServletRequest req) {
         UserAccount u=sessionIdentity.require(req);return new StreakResponse(u.getDailyStreak());
@@ -71,6 +71,7 @@ public class ProfileController {
             purchases.findByUserIdOrderByPurchasedAtDesc(id).stream().filter(x -> "UNOPENED".equals(x.getStatus())).count(),
             game.matches(id).stream().limit(5).map(MatchResponse::from).toList(),
             trades.findAll().stream().filter(x -> Objects.equals(id,x.getSenderId())||Objects.equals(id,x.getRecipientId())).limit(5).map(DashboardTrade::from).toList(),
-            u.getCreditBalance(),game.usedSlotsToday(id));
+            u.getCreditBalance(),game.usedSlotsToday(id),u.getBestStreak(),
+            economy.dailyCredits(id,LocalDate.now(EconomyService.ROMA)),com.wrinklewars.engine.RewardSlotPolicy.DAILY_LIMIT);
     }
 }

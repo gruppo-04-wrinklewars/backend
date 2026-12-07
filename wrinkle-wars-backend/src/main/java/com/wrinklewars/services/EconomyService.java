@@ -18,6 +18,12 @@ public class EconomyService {
     public EconomyService(UserAccountRepository users, TransactionTypeRepository cardTypes, CreditTransactionRepository ledger) {
         this.users=users;this.cardTypes=cardTypes;this.ledger=ledger;
     }
+    /** Returns earned credits for a Rome calendar date, including 23/25-hour DST days. */
+    @Transactional(readOnly=true)
+    public long dailyCredits(Integer userId, LocalDate date) {
+        return ledger.sumDailyRewards(userId, date.atStartOfDay(ROMA).toInstant(),
+            date.plusDays(1).atStartOfDay(ROMA).toInstant());
+    }
     /**
      * Records a credit movement and applies the corresponding account balance change.
      */
