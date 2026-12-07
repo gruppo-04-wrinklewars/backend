@@ -28,6 +28,8 @@ public class GameController {
     @GetMapping("/rules") public GameRules rules() {
         return game.rules();
     }
+    /** Lists the stable public mode codes independently of maintenance status. */
+    @io.swagger.v3.oas.annotations.Operation(summary="List game modes",description="Public. BASE (Rissa) is enabled; AILMENTS (Acciacchi) is disabled. Deck validation/save and direct/automatic challenges reject AILMENTS with HTTP 409; maintenance is a separate restriction.")
     @GetMapping("/game-modes") public List<GameModeResponse> modes() {
         return List.of(new GameModeResponse(GameMode.BASE,"Rissa",true),
             new GameModeResponse(GameMode.AILMENTS,"Acciacchi",false));

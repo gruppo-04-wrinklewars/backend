@@ -9,7 +9,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | GET /api/credits | CreditsResponse | credits, rewardedMatchesToday, maxRewardedMatches |
 | GET /api/streak | StreakResponse | streak |
 | GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, credits, rewardedMatchesToday, maxRewardedMatches, latestBattles, latestTrades (maximum five); compatibility fields unopenedPacks, matches, trades. See [DASHBOARD.md](DASHBOARD.md). |
-| GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE enabled, AILMENTS disabled |
+| GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE/Rissa true, AILMENTS/Acciacchi false; deck validation/save and direct/automatic challenges reject AILMENTS with 409 |
 | POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; AILMENTS returns 409; see [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md) |
 | GET /api/battles/history, /api/matches | BattleSummary[] | Completed only; page=0, limit=20 (1–100); no seed/historyJson. Detail separate. |
 | GET /api/trades | TradeResponse[] | Participant only; all statuses; page=0, limit=20 (1–100). |
@@ -20,7 +20,8 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | POST /api/support/messages | SupportReceipt | ticketId, status, createdAt |
 | GET /api/support/messages | SupportItem[] | id, type, subject, message, status, createdAt; owner scoped |
 | GET /api/support/messages/{id}/replies | SupportReply[] | id, text, createdAt, authorId; owner scoped |
-| GET /api/public/maintenance, PUT /api/backoffice/maintenance | MaintenanceResponse | active, scheduled; startsAt, endsAt, message omitted when no window exists |
+| GET /api/public/maintenance, PUT /api/backoffice/maintenance | MaintenanceResponse | active, scheduled; startsAt, endsAt, message omitted when no window exists; retained after expiry until cancelled or replaced; PUT restricted to Owner/Admin |
+| DELETE /api/backoffice/maintenance | 204 | Owner/Admin, CSRF required; clears the window; repeat cancellation is safe |
 | GET /api/public/publications | PublicationResponse[] | id, kind (faq/annuncio), title, content, group, order (one-based position); original FAQs first in numeric seed order, new FAQs by creation and ID, existing announcement visibility/order |
 | GET /api/auth/csrf | CsrfResponse | token; no remembered identity restoration |
 | POST /api/auth/login | AuthResponse | Optional boolean rememberMe defaults to false; USER only; cookie issued separately from JSON |
@@ -51,4 +52,4 @@ The HTTP session cookie and session CSRF token remain authoritative for ordinary
 
 ## Scope and next work
 
-Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md), and BE-91 group A in [FAQ_PUBLICATIONS.md](FAQ_PUBLICATIONS.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
+Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md), and BE-91 group A in [FAQ_PUBLICATIONS.md](FAQ_PUBLICATIONS.md) and group B in [MAINTENANCE_MODES.md](MAINTENANCE_MODES.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
