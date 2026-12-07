@@ -43,7 +43,7 @@ public class ProfileController {
     @PutMapping("/profile/password") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void password(@RequestBody PasswordChangeRequest body,HttpServletRequest req) {
         UserAccount user=sessionIdentity.require(req);
-        auth.changePassword(user,body.currentPassword(),body.newPassword());
+        user=auth.changePassword(user,body.currentPassword(),body.newPassword());
         SessionIdentityService.bind(req,user);
     }
     @PostMapping("/profile/deactivate") @ResponseStatus(HttpStatus.NO_CONTENT)

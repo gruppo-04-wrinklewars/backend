@@ -21,7 +21,8 @@ public class BackofficeManagementService {
  private final EconomyService economy;
  private final BackofficeArchiveService archive;
  private final NotificationService notifications;
- public BackofficeManagementService(EntityManager em,AuditTrailService audit,AccountService accounts,EconomyService economy,BackofficeArchiveService archive,NotificationService notifications){this.em=em;this.audit=audit;this.accounts=accounts;this.economy=economy;this.archive=archive;this.notifications=notifications;}
+ private final RememberMeTokenRepository rememberedTokens;
+ public BackofficeManagementService(EntityManager em,AuditTrailService audit,AccountService accounts,EconomyService economy,BackofficeArchiveService archive,NotificationService notifications,RememberMeTokenRepository rememberedTokens){this.em=em;this.audit=audit;this.accounts=accounts;this.economy=economy;this.archive=archive;this.notifications=notifications;this.rememberedTokens=rememberedTokens;}
  private static ResponseStatusException bad(String s){return new ResponseStatusException(HttpStatus.BAD_REQUEST,s);}
  private static ResponseStatusException conflict(String s){return new ResponseStatusException(HttpStatus.CONFLICT,s);}
  private static ResponseStatusException forbidden(){return new ResponseStatusException(HttpStatus.FORBIDDEN,"Operazione non autorizzata per questo ruolo");}
@@ -70,7 +71,7 @@ public class BackofficeManagementService {
  /**
   * Changes an account role only when the staff hierarchy permits it.
   */
- @Transactional public Map<String,Object> role(int actor,int id,Map<String,Object> m){keys(m,"roleId");UserAccount u=target(actor,id,true);if(u.isStaffSetupRequired())throw conflict("Completare la configurazione iniziale prima di cambiare ruolo");Role next=get(Role.class,integer(m,"roleId",1,Integer.MAX_VALUE));if(!Set.of("USER","DEVELOPER","ADMIN").contains(next.getName())||rank(next.getName())>=rank(operator(actor)))throw forbidden();var before=accountSnapshot(u);u.setRoleId(next.getId());u.setUpdatedAt(Instant.now());em.flush();audit.record(actor,"UPDATE","users",String.valueOf(id),before,accountSnapshot(u));return accountSnapshot(u);}
+ @Transactional public Map<String,Object> role(int actor,int id,Map<String,Object> m){keys(m,"roleId");UserAccount u=target(actor,id,true);if(u.isStaffSetupRequired())throw conflict("Completare la configurazione iniziale prima di cambiare ruolo");Role next=get(Role.class,integer(m,"roleId",1,Integer.MAX_VALUE));if(!Set.of("USER","DEVELOPER","ADMIN").contains(next.getName())||rank(next.getName())>=rank(operator(actor)))throw forbidden();var before=accountSnapshot(u);boolean changed=!Objects.equals(u.getRoleId(),next.getId());u.setRoleId(next.getId());u.setUpdatedAt(Instant.now());em.flush();if(changed)rememberedTokens.revokeAll(id);audit.record(actor,"UPDATE","users",String.valueOf(id),before,accountSnapshot(u));return accountSnapshot(u);}
  /**
   * Adjusts account credits with validation, a ledger entry and an audit reason.
   */

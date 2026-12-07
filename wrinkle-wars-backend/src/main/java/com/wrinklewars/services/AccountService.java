@@ -18,8 +18,9 @@ public class AccountService {
     private final EntityManager em;
     private final UserAccountRepository users;
     private final SocialService social;
-    public AccountService(EntityManager em,UserAccountRepository users,SocialService social) {
-        this.em=em;this.users=users;this.social=social;
+    private final RememberMeTokenRepository rememberedTokens;
+    public AccountService(EntityManager em,UserAccountRepository users,SocialService social,RememberMeTokenRepository rememberedTokens) {
+        this.em=em;this.users=users;this.social=social;this.rememberedTokens=rememberedTokens;
     }
     @Transactional
     public UserAccount profile(UserAccount user,String name,String surname,String nickname,String mail) {
@@ -48,7 +49,8 @@ public class AccountService {
         if(user.isDeleted())throw bad("Account eliminato");
         social.expire();
         // Closed requests no longer reserve physical cards.
-        user.setActive(false);user.setDeactivatedAt(Instant.now());users.save(user);
+        user.setActive(false);user.setDeactivatedAt(Instant.now());users.saveAndFlush(user);
+        rememberedTokens.revokeAll(user.getId());
     }
     /** Hard deletion. Shared game results no longer refer to an account row. */
     @Transactional

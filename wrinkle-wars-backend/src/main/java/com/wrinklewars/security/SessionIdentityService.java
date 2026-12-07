@@ -91,10 +91,10 @@ public class SessionIdentityService {
     }
     public static final String STAMP = KEY + ".stamp";
     /**
-     * Derives a fingerprint from the password hash and role so changed credentials invalidate older sessions.
+     * Derives a fingerprint from password, role and private revocation epoch; reversible account changes cannot revive old sessions.
      */
     public static String stamp(UserAccount user) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((user.getPasswordHash()+":"+user.getRoleId()).getBytes(StandardCharsets.UTF_8))); }
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((user.getPasswordHash()+":"+user.getRoleId()+(user.authEpoch()==null?"":":"+user.authEpoch())).getBytes(StandardCharsets.UTF_8))); }
         catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
     /**

@@ -21,9 +21,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class PasswordResetService {
     private final UserAccountRepository users;
     private final PasswordEncoder encoder;
+    private final com.wrinklewars.repositories.RememberMeTokenRepository rememberedTokens;
     private final SecureRandom random = new SecureRandom();
-    public PasswordResetService(UserAccountRepository users, PasswordEncoder encoder) {
-        this.users = users; this.encoder = encoder;
+    public PasswordResetService(UserAccountRepository users, PasswordEncoder encoder,
+        com.wrinklewars.repositories.RememberMeTokenRepository rememberedTokens) {
+        this.users = users; this.encoder = encoder; this.rememberedTokens=rememberedTokens;
     }
     /** Transient delivery payload: never serialize it to a client or log it. */
     public record Delivery(String email, String token) {
@@ -55,7 +57,8 @@ public class PasswordResetService {
         user.clearPasswordReset();
         user.setUpdatedAt(Instant.now());
         users.saveAndFlush(user);
-        // Existing session stamps include the password hash, revoking all old sessions.
+        rememberedTokens.revokeAll(user.getId());
+        // Existing session stamps include the password hash and revocation epoch.
     }
     private static boolean eligible(UserAccount user) {
         return user != null && user.isActive() && !user.isDeleted() && !user.isStaffSetupRequired();
