@@ -32,6 +32,15 @@ public class PlayerOpenApiConfiguration {
             .addProperty("instance",new StringSchema().example("/api/profile"));
         problem.setRequired(java.util.List.of("type","title","status","detail"));
         api.getComponents().addSchemas("ApiProblem",problem);
+        var rules=api.getComponents().getSchemas().get("GameRules");
+        if(rules!=null&&rules.getProperties()!=null) {
+            Schema<?> limits=(Schema<?>)rules.getProperties().get("rarityLimits");
+            if(limits!=null) {
+                var value=new IntegerSchema(); value.setNullable(true);
+                if(api.getOpenapi()!=null&&api.getOpenapi().startsWith("3.1"))value.setTypes(java.util.Set.of("integer","null"));
+                limits.setAdditionalProperties(value);
+            }
+        }
         if(api.getPaths()==null)return;
         api.getPaths().forEach((path,item)->{
             if(!path.startsWith("/api/"))return;
@@ -61,7 +70,8 @@ public class PlayerOpenApiConfiguration {
         add(api.getPaths().get("/api/profile/password"),"put",400,401,403,409);
         add(api.getPaths().get("/api/profile/deactivate"),"post",401,403,409);
         for(String path:java.util.List.of("/api/trades","/api/trades/{id}/accept","/api/challenges","/api/challenges/automatic","/api/challenges/{id}/accept","/api/packs/{id}/buy","/api/shop/purchase","/api/inventory/packs/{id}/open","/api/decks"))add(api.getPaths().get(path),"post",400,401,403,404,409,503);
-        add(api.getPaths().get("/api/decks/validate"),"post",400,401,403);
+        add(api.getPaths().get("/api/decks/validate"),"post",400,401,403,409);
+        add(api.getPaths().get("/api/cards"),"get",400);
         for(String verb:java.util.List.of("put","patch","delete"))add(api.getPaths().get("/api/decks/{id}"),verb,400,401,403,404,409,503);
         for(String path:java.util.List.of("/api/trades/{id}/reject","/api/trades/{id}/decline","/api/trades/{id}/cancel","/api/challenges/{id}/reject","/api/challenges/{id}/decline","/api/challenges/{id}/cancel"))add(api.getPaths().get(path),"post",400,401,403,404,409);
         add(api.getPaths().get("/api/backoffice/maintenance"),"put",400,401,403,409);

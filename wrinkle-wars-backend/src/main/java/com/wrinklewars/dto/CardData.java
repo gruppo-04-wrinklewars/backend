@@ -7,4 +7,5 @@ public record CardData(Integer id,String name,@Schema(nullable=true) String nick
     @Schema(nullable=true) Integer atk,@Schema(nullable=true) Integer hp,@Schema(nullable=true) Integer weight,
     @Schema(nullable=true) String note,@Schema(nullable=true) String effect,
     @Schema(nullable=true,allowableValues={"Rimedi della nonna","Imprevisti","Cimeli di famiglia"}) String category,
-    @Schema(nullable=true) String imageUrl,boolean active,@Schema(nullable=true) String description) {}
+    @Schema(nullable=true) String imageUrl,boolean active,@Schema(nullable=true) String description,
+    @Schema(description="Model is an active elder eligible for BASE deck selection; does not imply ownership") boolean availableForDeck) {}

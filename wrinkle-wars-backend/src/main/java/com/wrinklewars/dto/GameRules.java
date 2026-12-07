@@ -17,6 +17,8 @@ public record GameRules(
         int maxFactionDenominator,
         int housePoints,
         int maxTurns,
-        @Schema(description="Keys: PORCELAIN, SILVER, GOLD, DIAMOND; existing numeric limits, revised separately in BE-89") Map<Rarity, Integer> rarityLimits,
-        @Schema(description="Keys: PORCELAIN, SILVER, GOLD, DIAMOND") Map<Rarity, Integer> copyLimits) {
+        @com.fasterxml.jackson.annotation.JsonInclude(value=com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS,content=com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+        @Schema(description="Keys: PORCELAIN, SILVER, GOLD, DIAMOND; null value means no total rarity cap") Map<Rarity, Integer> rarityLimits,
+        @Schema(description="Keys: PORCELAIN, SILVER, GOLD, DIAMOND") Map<Rarity, Integer> copyLimits,
+        int maxDecks,int maxDeckNameLength,int maxRewardedMatches) {
 }

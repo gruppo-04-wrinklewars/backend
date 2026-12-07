@@ -35,10 +35,10 @@ public class CatalogService {
             return new CardData(card.getId(),card.getName(),card.getNickname(),type,
                 factions.findById(elder.getFactionId()).orElseThrow().getName(),
                 rarity.findById(elder.getRarityId()).orElseThrow().getName(),
-                (int)elder.getAtk(),(int)elder.getHp(),elder.getAtk()+elder.getHp(),card.getNote(),null,null,card.getImageUrl(),elder.isActive(),card.getDescription());
+                (int)elder.getAtk(),(int)elder.getHp(),elder.getAtk()+elder.getHp(),card.getNote(),null,null,card.getImageUrl(),elder.isActive(),card.getDescription(),elder.isActive());
         }
         ConsumableCard obj=consumableCards.findByCardId(card.getId()).orElseThrow();
         return new CardData(card.getId(),card.getName(),card.getNickname(),type,null,null,null,null,null,
-            card.getNote(),obj.getEffectText(),categories.findById(obj.getConsumableCategoryId()).orElseThrow().getName(),card.getImageUrl(),obj.isActive(),card.getDescription());
+            card.getNote(),obj.getEffectText(),categories.findById(obj.getConsumableCategoryId()).orElseThrow().getName(),card.getImageUrl(),obj.isActive(),card.getDescription(),false);
     }
 }
