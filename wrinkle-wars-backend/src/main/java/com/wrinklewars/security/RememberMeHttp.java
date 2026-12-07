@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-/** HTTP adapter for private device credentials. Never restores on a public endpoint. */
+/** HTTP adapter for private device credentials. Restores only through identity resolution, including optional support submission. */
 @Component
 public class RememberMeHttp {
     public static final String COOKIE="WW_REMEMBER_ME";

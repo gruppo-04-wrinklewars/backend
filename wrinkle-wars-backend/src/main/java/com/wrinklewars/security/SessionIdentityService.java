@@ -119,6 +119,17 @@ public class SessionIdentityService {
      * Staff accounts awaiting first-login setup may access only the identity and activation endpoints.
      */
     public UserAccount require(HttpServletRequest request) {
+        UserAccount user=resolve(request);
+        if(user==null)throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Accesso richiesto");
+        return user;
+    }
+    /** Resolve support submission identity after CSRF; only absent or invalid passive credentials are anonymous.
+     * A stale authenticated session still fails and is never replaced by another remembered identity.
+     */
+    public UserAccount forSupportSubmission(HttpServletRequest request) {
+        return resolve(request);
+    }
+    private UserAccount resolve(HttpServletRequest request) {
         HttpSession session=request.getSession(false);
         Object value=session==null?null:session.getAttribute(KEY);
         UserAccount user;
@@ -130,7 +141,7 @@ public class SessionIdentityService {
             });
         }else {
             user=remembered==null?null:remembered.restore(request);
-            if(user==null)throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Accesso richiesto");
+            if(user==null)return null;
         }
         if (!user.isActive() || user.isDeleted()) { request.getSession(false).invalidate(); throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato"); }
         if (!stamp(user).equals(request.getSession(false).getAttribute(STAMP)) ||
