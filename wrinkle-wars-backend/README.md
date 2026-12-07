@@ -40,9 +40,13 @@ The dashboard adds `bestStreak`, `dailyCredits` and `maxRewardedMatches` while r
 
 `POST /api/auth/login` accepts optional boolean `rememberMe` (default false). Only players receive a 30-day HttpOnly device cookie; ordinary sessions still expire after 30 minutes of inactivity. Obtain session CSRF before writes. The client can restore identity through `GET /api/auth/me`; logout revokes the current device. See [REMEMBER_ME.md](docs/REMEMBER_ME.md) for security, HTTPS configuration and the restart smoke test.
 
+## Player avatars (BE-86)
+
+Authenticated accounts can read visible player avatars using `GET /api/users/{id}/avatar`, in addition to `GET /api/profile/avatar`. Both reads use private revalidation with ETags. `UserSummary.avatarUpdatedAt` tracks upload and removal; the PNG/JPEG multipart upload limit remains 2 MiB and the stored image fits 512×512 pixels. See [AVATARS.md](docs/AVATARS.md).
+
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 292 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 307 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 

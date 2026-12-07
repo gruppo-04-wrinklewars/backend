@@ -31,14 +31,14 @@ public class SocialController {
         int id=current.require(request).getId();String term=nickname.trim().toLowerCase(Locale.ROOT);
         return users.findAll().stream().filter(UserAccount::isActive).filter(u->!u.isStaffSetupRequired()&&!u.isDeleted()).filter(u->u.getId()!=id)
             .filter(u -> !term.isBlank()&&u.getUsername().toLowerCase(Locale.ROOT).contains(term))
-            .limit(20).map(u -> new UserSummary(u.getId(),u.getUsername())).toList();
+            .limit(20).map(UserSummary::from).toList();
     }
     @GetMapping("/users/{id}") public UserSummary userById(@PathVariable Integer id,HttpServletRequest request) {
         Integer sender=current.require(request).getId();
         if(sender.equals(id))throw new ResponseStatusException(HttpStatus.CONFLICT,"Non puoi scegliere te stesso");
         UserAccount user=users.findById(id).filter(u -> u.isActive()&&!u.isDeleted()&&!u.isStaffSetupRequired())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Giocatore non trovato"));
-        return new UserSummary(user.getId(),user.getUsername());
+        return UserSummary.from(user);
     }
     @GetMapping("/challenges") public List<ChallengeResponse> challenges(HttpServletRequest request) {return social.challenges(current.require(request).getId());}
     @GetMapping("/challenges/{id}") public ChallengeResponse challenge(@PathVariable Long id,HttpServletRequest request) {
