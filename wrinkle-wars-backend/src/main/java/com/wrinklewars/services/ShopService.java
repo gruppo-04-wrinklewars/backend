@@ -51,6 +51,16 @@ public class ShopService {
     private boolean basePack(CardPack p) {
         return "BASE".equalsIgnoreCase(em.find(GameModeConfiguration.class,p.getGameModeId()).getName());
     }
+    /** Full ownership totals and copy counts consistent with deck composition validation. */
+    @Transactional(readOnly=true)
+    public List<CollectionCardData> collection(Integer userId) {
+        var grouped=instances.findByUserId(userId).stream().collect(java.util.stream.Collectors.groupingBy(CardInstance::getCardId));
+        Set<Integer> eligible=elders.findAll().stream().filter(ElderCard::isActive).map(ElderCard::getCardId).collect(java.util.stream.Collectors.toSet());
+        return grouped.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(entry->{
+            long available=eligible.contains(entry.getKey())?entry.getValue().stream().filter(GameService::deckCopyAvailable).count():0;
+            return new CollectionCardData(entry.getKey(),entry.getValue().size(),available);
+        }).toList();
+    }
     private PackData packData(CardPack pack) {
         List<String> rarities=new ArrayList<>();
         elderContents.findAll().stream().filter(q->q.getPackId().equals(pack.getId()))
@@ -58,8 +68,11 @@ public class ShopService {
                 String name=rarity.findById(q.getRarityId()).orElseThrow().getName();
                 for(int i=0;i<q.getQuantity();i++)rarities.add(name);
             });
-        if(!basePack(pack))em.createQuery("select q from ConsumablePackContents q where q.packId = :id",ConsumablePackContents.class).setParameter("id",pack.getId()).getResultList().forEach(q->{String name=em.find(ConsumableCategory.class,q.getConsumableCategoryId()).getName();for(int i=0;i<q.getQuantity();i++)rarities.add(name);});
-        return new PackData(pack.getName(),pack.getPriceCredits(),List.copyOf(rarities),pack.getId(),pack.getImageUrl(),pack.getDescription(),basePack(pack),pack.getDisplayName());
+        if(!basePack(pack))em.createQuery("select q from ConsumablePackContents q where q.packId = :id order by q.consumableCategoryId",ConsumablePackContents.class).setParameter("id",pack.getId()).getResultList().forEach(q->{String name=em.find(ConsumableCategory.class,q.getConsumableCategoryId()).getName();for(int i=0;i<q.getQuantity();i++)rarities.add(name);});
+        Map<String,Integer> counts=new LinkedHashMap<>();
+        rarities.forEach(kind->counts.merge(kind,1,Integer::sum));
+        var content=counts.entrySet().stream().map(e->new PackData.PackContent(e.getKey(),e.getValue())).toList();
+        return new PackData(pack.getName(),pack.getPriceCredits(),List.copyOf(rarities),pack.getId(),pack.getImageUrl(),pack.getDescription(),basePack(pack),pack.getDisplayName(),content);
     }
     @Transactional(readOnly=true)
     public List<PackData> packs() {
@@ -80,7 +93,7 @@ public class ShopService {
         if(user.getCreditBalance()<pack.getPriceCredits()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Crediti insufficienti");
         PackPurchase acquired=purchases.save(new PackPurchase(userId,pack.getId(),pack.getPriceCredits()));
         economyService.recordTransaction(user,-pack.getPriceCredits(),"PACK_PURCHASE",null,acquired.getId(),null);
-        return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus(),pack.getImageUrl(),true,pack.getDisplayName());
+        return new PurchaseResult(acquired.getId(),pack.getName(),pack.getPriceCredits(),user.getCreditBalance(),acquired.getStatus(),pack.getImageUrl(),true,pack.getDisplayName(),pack.getId());
     }
     /**
      * Lists the requesting player's pack inventory.
@@ -89,8 +102,10 @@ public class ShopService {
     public List<PurchaseResult> inventory(Integer userId) {
         return purchases.findByUserIdOrderByPurchasedAtDesc(userId).stream()
             .filter(x -> "UNOPENED".equals(x.getStatus()))
-            .map(x -> new PurchaseResult(x.getId(),packs.findById(x.getPackId()).orElseThrow().getName(),
-                x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus(),packs.findById(x.getPackId()).orElseThrow().getImageUrl(),basePack(packs.findById(x.getPackId()).orElseThrow()),packs.findById(x.getPackId()).orElseThrow().getDisplayName())).toList();
+            .map(x -> {
+                CardPack model=packs.findById(x.getPackId()).orElseThrow();
+                return new PurchaseResult(x.getId(),model.getName(),x.getCreditsSpent(),users.findById(userId).orElseThrow().getCreditBalance(),x.getStatus(),model.getImageUrl(),basePack(model),model.getDisplayName(),model.getId());
+            }).toList();
     }
     /**
      * Checks ownership and unopened state before allocating cards and recording the opening.

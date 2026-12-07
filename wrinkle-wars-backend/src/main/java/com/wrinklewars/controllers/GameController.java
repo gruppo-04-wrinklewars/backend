@@ -23,19 +23,17 @@ public class GameController {
     public GameController(GameService game,CatalogService catalog,SessionIdentityService sessionIdentity,ChallengeRepository challenges) {
         this.game=game;this.catalog=catalog;this.sessionIdentity=sessionIdentity;this.challenges=challenges;
     }
-    @GetMapping("/cards") public List<CardData> cards(){return catalog.all();}
+    @GetMapping("/cards") public List<CardData> cards(@RequestParam(defaultValue="false") boolean activeOnly){return catalog.all().stream().filter(c->!activeOnly||c.active()).toList();}
     @GetMapping("/cards/{id}") public CardData card(@PathVariable Integer id){return catalog.get(id);}
     @GetMapping("/rules") public GameRules rules() {
-        return new GameRules(15,20,90,5,1,2,20,40,
-            Map.of(Rarity.PORCELAIN,30,Rarity.SILVER,8,Rarity.GOLD,4,Rarity.DIAMOND,2),
-            Map.of(Rarity.PORCELAIN,4,Rarity.SILVER,3,Rarity.GOLD,2,Rarity.DIAMOND,1));
+        return game.rules();
     }
     @GetMapping("/game-modes") public List<GameModeResponse> modes() {
         return List.of(new GameModeResponse(GameMode.BASE,"Rissa",true),
             new GameModeResponse(GameMode.AILMENTS,"Acciacchi",false));
     }
     @PostMapping("/decks/validate") public DeckValidationResponse validate(@RequestBody DeckRequest req,HttpServletRequest request) {
-        return DeckValidationResponse.from(game.validate(sessionIdentity.require(request).getId(),req.cardIds()));
+        return DeckValidationResponse.from(game.validate(sessionIdentity.require(request).getId(),req.cardIds(),req.mode()));
     }
     @GetMapping({"/decks","/my-decks"}) public List<DeckSummary> decks(HttpServletRequest request) {return game.list(sessionIdentity.require(request).getId());}
     @GetMapping("/decks/{id}") public DeckSummary deck(@PathVariable Long id,HttpServletRequest request) {return game.detail(sessionIdentity.require(request).getId(),id);}

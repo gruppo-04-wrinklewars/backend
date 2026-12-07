@@ -53,7 +53,7 @@ jobs:
           -Dspring.jpa.hibernate.ddl-auto=update
           -Dspring.jpa.properties.hibernate.hbm2ddl.halt_on_error=true
           -Dww.notifications.scan-ms=3600000
-      - name: Verify all 203 versioned tests ran successfully
+      - name: Verify all 217 versioned tests ran successfully
         shell: bash
         run: |
           python3 - <<'PYTHON'
@@ -66,8 +66,9 @@ jobs:
               for key in totals:
                   totals[key] += int(suite.attrib.get(key, 0))
           print(totals)
-          assert totals == dict(tests=203, errors=0, failures=0, skipped=0), totals
-          for name, count in [('BackofficeApiContractsHttpPostgresTest', 15), ('PlayerApiContractsHttpPostgresTest', 12), ('DirectTradeHttpPostgresTest', 14), ('DirectTradeConcurrencyPostgresTest', 2), ('SocialTradeServiceTest', 13)]:
+          assert totals == dict(tests=217, errors=0, failures=0, skipped=0), totals
+          assert len(reports) == 34, len(reports)
+          for name, count in [('DeckCatalogPackHttpPostgresTest', 14), ('ShopConcurrencyPostgresTest', 5), ('Be16To32PostgresTest', 8), ('RewardSlotPolicyTest', 4), ('BackofficeApiContractsHttpPostgresTest', 15), ('PlayerApiContractsHttpPostgresTest', 12), ('DirectTradeHttpPostgresTest', 14), ('DirectTradeConcurrencyPostgresTest', 2), ('SocialTradeServiceTest', 13)]:
               report = Path(f'target/surefire-reports/TEST-com.wrinklewars.{name}.xml')
               assert report.is_file(), f'{name} missing'
               assert int(ET.parse(report).getroot().attrib['tests']) == count, name

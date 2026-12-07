@@ -68,17 +68,38 @@ public class GameService {
     /**
      * Checks the selected deck against ownership, availability and the configured deck rules.
      */
+    public Map<String,Object> validate(Integer userId,List<Long> ids,GameMode mode) {
+        requireBaseMode(mode);
+        return validate(userId,ids);
+    }
+    private static void requireBaseMode(GameMode mode) {
+        if(mode==GameMode.AILMENTS)throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
+    }
+    /** Exposes the same configured rarity limits that deck validation reads. */
+    @Transactional(readOnly=true)
+    public GameRules rules() {
+        Map<Rarity,Integer> limits=new EnumMap<>(Rarity.class), copies=new EnumMap<>(Rarity.class);
+        for(Rarity code:Rarity.values()) {
+            RarityCatalog configured=rarity.findByNameIgnoreCase(code.name()).orElseThrow();
+            Short limit=configured.getMaxCardsPerDeck();
+            limits.put(code,limit==null?null:limit.intValue());
+            copies.put(code,configured.getMaxCopiesPerCard().intValue());
+        }
+        return new GameRules(15,20,90,5,1,2,20,40,Collections.unmodifiableMap(limits),Collections.unmodifiableMap(copies),10,100,RewardSlotPolicy.DAILY_LIMIT);
+    }
+    /** Matches existing composition validation: saved decks may share copies, trade locks are excluded. */
+    public static boolean deckCopyAvailable(CardInstance instance) {return !"LOCKED_TRADE".equals(instance.getStatus());}
     public Map<String,Object> validate(Integer userId,List<Long> ids) {
         List<String> errors=new ArrayList<>();
         List<Long> cards=ids==null?List.of():ids;
-        Map<Integer,Long> count=cards.stream().filter(Objects::nonNull).collect(
+        Map<Integer,Long> count=cards.stream().filter(id->id!=null&&id>0&&id<=Integer.MAX_VALUE).collect(
             Collectors.groupingBy(Long::intValue,Collectors.counting()));
         if(cards.stream().anyMatch(id -> id==null || id<=0 || id>Integer.MAX_VALUE))errors.add("Il mazzo contiene una carta non valida");
         if(cards.size()<15||cards.size()>20)errors.add("Il mazzo deve contenere 15–20 anziani");
 
 
         Map<Integer,Long> owned=instances.findByUserId(userId).stream()
-            .filter(instance -> !"LOCKED_TRADE".equals(instance.getStatus()))
+            .filter(GameService::deckCopyAvailable)
             .collect(Collectors.groupingBy(CardInstance::getCardId,Collectors.counting()));
         Map<Integer,Integer> factions=new HashMap<>(),rarities=new HashMap<>();int weight=0;
         for(var row:count.entrySet()) {
@@ -118,7 +139,7 @@ public class GameService {
         else if(!lockPlayer(ownerId).isActive())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account disattivato");
         if(req==null||req.name()==null||req.name().isBlank()||req.name().length()>100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nome del mazzo non valido");
-        if(req.mode()==GameMode.AILMENTS)throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
+        requireBaseMode(req.mode());
         requireValid(ownerId,req.cardIds());
         Integer base=gameModes.findByNameIgnoreCase("BASE").orElseThrow().getId();
         Deck deck;
