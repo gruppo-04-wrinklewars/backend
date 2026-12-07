@@ -26,6 +26,10 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | POST /api/auth/login | AuthResponse | Optional boolean rememberMe defaults to false; USER only; cookie issued separately from JSON |
 | GET /api/auth/me | AuthResponse | Current session or restored remembered device; invalid credentials return 401/403 |
 | POST /api/auth/logout | 204 | CSRF required; revokes current device and clears cookie, no identity restoration |
+| GET /api/users, GET /api/users/{id} | UserSummary | id, displayName, nullable avatarUpdatedAt; never image bytes |
+| GET /api/profile/avatar, GET /api/users/{id}/avatar | PNG/JPEG | Authenticated visible target only; 200/304, 401/403/404; private ETag revalidation |
+| POST /api/profile/avatar | AvatarUpdatedResponse | Multipart avatar, PNG/JPEG, 2 MiB, resized to fit 512 pixels; timestamp only |
+| DELETE /api/profile/avatar | 204 | CSRF required; timestamp advances on removal |
 | POST /api/auth/forgot-password | MessageResponse | 202, generic recovery message |
 
 Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, legacy pack purchase, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
@@ -47,4 +51,4 @@ The HTTP session cookie and session CSRF token remain authoritative for ordinary
 
 ## Scope and next work
 
-Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks BE-85, BE-88, BE-87, BE-86, BE-91, BE-93 and BE-92 still apply. Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
+Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).

@@ -81,6 +81,12 @@ public class PlayerOpenApiConfiguration {
         add(api.getPaths().get("/api/auth/register"),"post",400,403,409);
         add(api.getPaths().get("/api/auth/login"),"post",400,401,403);
         add(api.getPaths().get("/api/auth/logout"),"post",403);
+        add(api.getPaths().get("/api/users"),"get",401,403);
+        add(api.getPaths().get("/api/users/{id}"),"get",400,401,403,404,409);
+        add(api.getPaths().get("/api/users/{id}/avatar"),"get",400,401,403,404);
+        add(api.getPaths().get("/api/profile/avatar"),"get",401,403,404);
+        add(api.getPaths().get("/api/profile/avatar"),"post",400,401,403,409,413,415);
+        add(api.getPaths().get("/api/profile/avatar"),"delete",401,403,409);
         add(api.getPaths().get("/api/auth/forgot-password"),"post",400,403,429);
         add(api.getPaths().get("/api/auth/reset-password"),"post",400,403,429);
         add(api.getPaths().get("/api/auth/staff/activate"),"post",400,401,403,409);
