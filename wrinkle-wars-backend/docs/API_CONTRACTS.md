@@ -57,3 +57,7 @@ Group A is a contract refactor and regression check, not a redesign of dashboard
 ## Account validation (BE-96)
 
 Newly assigned passwords are limited to 72 UTF-8 bytes; the existing eight-character minimum and initial staff twelve-character complexity requirement remain unchanged. Registration names are optional and limited to 80 characters each. Email is limited to 254 characters for registration, profile editing and staff activation. Invalid input uses the existing HTTP 400 problem contract. No request fields are added or removed.
+
+## Support submission identity (BE-98B)
+
+`POST /api/support/messages` still requires CSRF and permits anonymous contact. When an authenticated session or a valid remembered player device is available, the ticket belongs to that account and the supplied name/email are ignored. Invalid or revoked passive cookies grant no identity; guests must supply valid contact fields. Stale authenticated sessions are rejected rather than silently downgraded. Cookie rotation and no-store behavior follow the existing Remember me contract. Ticket ownership checks on reads remain unchanged.

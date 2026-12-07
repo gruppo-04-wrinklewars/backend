@@ -20,10 +20,9 @@ public class SupportController {
     private final com.wrinklewars.repositories.TicketReplyRepository replies;
     public SupportController(SessionIdentityService i,SupportMessageRepository m,
         com.wrinklewars.repositories.TicketReplyRepository r){identity=i;messages=m;replies=r;}
+    @io.swagger.v3.oas.annotations.Operation(summary="Submit a support request",description="CSRF required. A valid remembered player device may restore identity before submission. Authenticated requests use account name and email; anonymous requests require contact fields. Revoked authenticated sessions are rejected.")
     @PostMapping public SupportReceipt send(@RequestBody SupportRequest body,HttpServletRequest req){
-        UserAccount user=null;
-        HttpSession session=req.getSession(false);
-        if(session!=null&&session.getAttribute(SessionIdentityService.KEY)!=null)user=identity.require(req);
+        UserAccount user=identity.forSupportSubmission(req);
         String type=safe(body.type(),16).toUpperCase(Locale.ROOT);
         if(!Set.of("CONTACT","SUPPORT").contains(type))throw bad("Tipo messaggio non valido");
         String name=safe(user!=null?user.getUsername():body.name(),100);
