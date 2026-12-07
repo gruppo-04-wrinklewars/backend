@@ -149,7 +149,9 @@ public final class PlayerApiContracts {
         @JsonAnySetter public void unknown(String name,Object value) {throw new IllegalArgumentException("Unknown maintenance field");}
         public Map<String,Object> values() {Map<String,Object> row=new LinkedHashMap<>();row.put("startsAt",startsAt);row.put("endsAt",endsAt);row.put("message",message);return row;}
     }
-    public record PublicationResponse(Integer id,@Schema(allowableValues={"faq","annuncio"}) String kind,String title,String content,String group) {}
+    /** Public content with a preserved hierarchical group and a derived, one-based position. */
+    public record PublicationResponse(Integer id,@Schema(allowableValues={"faq","annuncio"}) String kind,String title,String content,String group,
+        @Schema(description="One-based position in this response, not a persisted rank",minimum="1") int order) {}
     private static int intValue(Map<?,?> row,String key) {return ((Number)row.get(key)).intValue();}
     private static Integer intOrNull(Map<?,?> row,String key) {return row.get(key)==null?null:intValue(row,key);}
     private static Long longOrNull(Map<?,?> row,String key) {return row.get(key)==null?null:((Number)row.get(key)).longValue();}

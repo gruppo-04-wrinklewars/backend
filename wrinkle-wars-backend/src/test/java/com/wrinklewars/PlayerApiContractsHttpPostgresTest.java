@@ -66,7 +66,7 @@ class PlayerApiContractsHttpPostgresTest {
         mvc.perform(get("/api/packs")).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code == 'MEMORIES')].price",contains(100)));
     }
     @Test void publicPublicationAndMaintenanceShapesRemainCompatible() throws Exception {
-        mvc.perform(get("/api/public/publications")).andExpect(status().isOk()).andExpect(jsonPath("$[0]",aMapWithSize(5))).andExpect(jsonPath("$[0].kind").value("faq"));
+        mvc.perform(get("/api/public/publications")).andExpect(status().isOk()).andExpect(jsonPath("$[0]",aMapWithSize(6))).andExpect(jsonPath("$[0].kind").value("faq")).andExpect(jsonPath("$[0].order").value(1));
         mvc.perform(get("/api/public/maintenance")).andExpect(status().isOk()).andExpect(jsonPath("$.active").isBoolean()).andExpect(jsonPath("$.scheduled").isBoolean());
     }
     @Test void cookieConsentRequiresLiteralBooleansAndHistoryUsesIsoDates() throws Exception {
