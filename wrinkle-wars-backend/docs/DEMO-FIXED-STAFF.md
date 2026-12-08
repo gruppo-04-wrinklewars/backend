@@ -15,3 +15,13 @@ role changes, suppressed roles and inactive/deleted accounts are not reversed by
 
 If disabled, the existing onboarding and password policies remain in force. Disabling the
 mode does not undo credentials or the setup flag already applied to the demo database.
+
+### Backend-only Docker Compose
+
+The existing read-only bind mount of `./STAFF-CREDENTIALS.txt` provides the
+configured credentials at `/app/STAFF-CREDENTIALS.txt`; the Docker image does not
+need to include the local file. To enable the demonstration policy locally, set
+`WW_DEMO_FIXED_STAFF=true` in the shell or an untracked Compose `.env` file and run
+`docker compose up -d --build backend`. Leave the flag unset for ordinary onboarding.
+Only disposable CI and review environments should substitute synthetic fixtures.
+Existing database volumes must not be deleted to change the credential source.
