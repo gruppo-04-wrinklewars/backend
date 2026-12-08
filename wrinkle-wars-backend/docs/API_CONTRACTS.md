@@ -33,7 +33,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | DELETE /api/profile/avatar | 204 | CSRF required; timestamp advances on removal |
 | POST /api/auth/forgot-password | MessageResponse | 202, generic recovery message |
 
-Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, legacy pack purchase, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
+Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
 
 ## Wire values and formats
 
@@ -53,3 +53,11 @@ The HTTP session cookie and session CSRF token remain authoritative for ordinary
 ## Scope and next work
 
 Group A is a contract refactor and regression check, not a redesign of dashboard statistics, battle history, deck/catalog rules, images, remembering sessions, avatar lookup, FAQ ordering or administrative permissions. BE-89 is documented in [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md). Dedicated tasks are tracked separately; BE-86 avatar contracts are documented in [AVATARS.md](AVATARS.md), and BE-91 group A in [FAQ_PUBLICATIONS.md](FAQ_PUBLICATIONS.md) and group B in [MAINTENANCE_MODES.md](MAINTENANCE_MODES.md). Group B covers backoffice fixed responses, dynamic archive envelopes, administrative metadata and the localized 405/406/415 responses. See [BACKOFFICE_API_CONTRACTS.md](BACKOFFICE_API_CONTRACTS.md). No schema migration, frontend change, rulebook edit or production operation is required. See [TESTING.md](TESTING.md).
+
+## Account validation (BE-96)
+
+Newly assigned passwords are limited to 72 UTF-8 bytes; the existing eight-character minimum and initial staff twelve-character complexity requirement remain unchanged. Registration names are optional and limited to 80 characters each. Email is limited to 254 characters for registration, profile editing and staff activation. Invalid input uses the existing HTTP 400 problem contract. No request fields are added or removed.
+
+## Support submission identity (BE-98B)
+
+`POST /api/support/messages` still requires CSRF and permits anonymous contact. When an authenticated session or a valid remembered player device is available, the ticket belongs to that account and the supplied name/email are ignored. Invalid or revoked passive cookies grant no identity; guests must supply valid contact fields. Stale authenticated sessions are rejected rather than silently downgraded. Cookie rotation and no-store behavior follow the existing Remember me contract. Ticket ownership checks on reads remain unchanged.

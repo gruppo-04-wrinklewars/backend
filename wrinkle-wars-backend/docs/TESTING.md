@@ -49,21 +49,23 @@ The BE-83 local run and [successful GitHub Actions run 47528307322](https://gith
 | `DashboardEconomyPostgresTest` | 7 | Record persistence and backfill, streak reset, daily credit filters and Rome DST boundaries, additive dashboard contract. |
 | `DashboardHistoryPostgresTest` | 12 | Bounded history, deterministic ordering, authorization, privacy, profile aggregates, daily slots, dashboard trade DTO and OpenAPI. |
 | `RememberMePersistencePostgresTest` | 12 | Committed device credentials, rotation grace, expiry, revocations, account erasure, archive privacy and concurrent daily rewards. |
-| `RememberMeHttpPostgresTest` | 18 | Opt-in/out, cookie flags, session restore, CSRF, logout, revocation, concurrency, presence and OpenAPI. |
+| `RememberMeHttpPostgresTest` | 26 | Opt-in/out, cookie flags, session restore, CSRF, logout, revocation, concurrency, presence, OpenAPI and optional support identity/ownership. |
 | `AvatarHttpPostgresTest` | 15 | Authenticated own/other avatars, cache validators, visibility, image limits, metadata, CSRF, remembered restoration and OpenAPI. |
 | `PublicContentHttpPostgresTest` | 10 | Original FAQ seed and selective upgrade, staff edits/withdrawals, hierarchy/order, public and staff HTTP, announcement windows and OpenAPI. |
 | `MaintenanceModesHttpPostgresTest` | 12 | Maintenance public states, role/CSRF validation, blocked mutations and allowed reads/cancellation, disabled mode and OpenAPI. |
 | `BattleReplayHttpPostgresTest` | 10 | Participant-only status and progress, elapsed canonical turns, typed replay, legacy compatibility, erased winner, engine log and OpenAPI. |
 | `BackofficeSafetyHttpPostgresTest` | 10 | Staff setup, session revocation, generic write denial, role hierarchy, self-benefit, ticket payloads, CSV scope, audit and OpenAPI. |
 | `PasswordResetMailerTest` | 7 | Provider selection, origin restrictions, HTTP payload, HTML/text parity and safe nickname rendering. |
+| `AccountValidationHttpPostgresTest` | 14 | Account field bounds, BCrypt UTF-8 limits, starter allocation and password assignment across HTTP flows. |
+| `RecoveryClientAddressTest` | 10 | Exact proxy trust, numeric IP normalization, invalid and duplicate headers, direct requests and both controller call sites. |
 | `LegacyEndpointRemovalHttpPostgresTest` | 4 | Removed HTTP routes, canonical reads and purchase, no alias side effects, match detail and OpenAPI. |
-| **Total** | **360** | **47 versioned test classes** |
+| **Total** | **392** | **49 versioned test classes** |
 
 The separate Python staging-tool suite runs eight synthetic Git tests without contacting GitHub or a database: `python -B -m unittest discover -s tools -p 'test_prepare_catalog_artwork.py' -v` from the backend directory. CI runs both suites. The test profile disables automatic import of optional real artwork; the JUnit seed suite calls the importer explicitly with generated raster files. Actual original-artwork decoding and startup verification must be performed on an isolated database when the reviewed asset bundle is available.
 
 ## Isolation and execution
 
-- Use Java 21, Maven 3.9 and a fresh PostgreSQL 17 database. The regular CI job is `.github/workflows/backend-tests.yml`; it uses a disposable PostgreSQL service, creates a synthetic staff fixture and verifies all 360 tests ran with zero errors, failures and skips. Never point these commands at Render or any real database.
+- Use Java 21, Maven 3.9 and a fresh PostgreSQL 17 database. The regular CI job is `.github/workflows/backend-tests.yml`; it uses a disposable PostgreSQL service, creates a synthetic staff fixture and verifies all 392 tests ran with zero errors, failures and skips. Never point these commands at Render or any real database.
 - `WW_ERASURE_DB_TEST=true` enables erasure and shop concurrency suites; `WW_BE32_DB_TEST=true` enables the other opt-in PostgreSQL suites. The test profile defaults to an in-memory H2 database for application context testing, but the CI invocation explicitly overrides it with isolated PostgreSQL. Do not equate the default H2 smoke check with the full PostgreSQL regression.
 - For the CI-equivalent invocation, set both flags, the isolated JDBC URL, username and temporary password, `spring.jpa.hibernate.ddl-auto=update`, `spring.jpa.properties.hibernate.hbm2ddl.halt_on_error=true`, `spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect` and `ww.notifications.scan-ms=3600000`. The longer scan interval prevents background notification processing from interfering with explicit test scenarios. Run `mvn -B clean test '-Dtest=*,!StaffBootstrapCredentialsTest'` with those settings. Reports: `target/surefire-reports/TEST-*.xml`.
 - Transactional integration tests roll back changes where declared. Other integration cases exercise real independent transactions, use synthetic unique accounts, and clean up where required. The disposable database is destroyed after the entire run. Never assume a test rollback makes a production run safe.

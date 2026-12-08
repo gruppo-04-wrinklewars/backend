@@ -32,7 +32,7 @@ public class AccountService {
         }
         if(mail!=null) {
             String email=mail.trim().toLowerCase(Locale.ROOT);
-            if(!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))throw bad("Email non valida");
+            if(email.length()>254||!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))throw bad("Email non valida");
             if(users.findByEmailIgnoreCase(email).filter(x->!x.getId().equals(user.getId())).isPresent())throw bad("Email già utilizzata");
             user.setEmail(email);
         }

@@ -70,7 +70,7 @@ Use the canonical pack, collection, deck, history and rejection routes. See [LEG
 
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 360 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 392 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 
@@ -90,3 +90,15 @@ With Docker Desktop running, execute `powershell -ExecutionPolicy Bypass -File .
 - [Persistent notifications](docs/NOTIFICATIONS.md)
 
 Historical documents also describe the previous monorepo with a nested frontend. Follow this guide and the integration repository README for current paths. BE-81 adds two nullable user columns for password recovery; BE-83 adds the notifications table. Test the schema upgrade on an isolated copy before deployment. The final frontend and load regression remain deferred to BE-80.
+
+## Account input validation (BE-96)
+
+Email is limited to 254 characters, optional registration names to 80 each, and newly assigned passwords to 72 UTF-8 bytes. See [Registration](docs/REGISTRATION.md).
+
+## Support identity (BE-98B)
+
+Support submissions resolve a valid remembered player device before saving the ticket. Guests retain anonymous contact; authenticated sessions use the account identity. Invalid passive cookies do not authenticate, and revoked authenticated sessions are rejected.
+
+## Password recovery behind a trusted proxy (BE-98A)
+
+Direct requests ignore forwarded IP headers. The optional `WW_RESET_TRUSTED_PROXY` setting accepts one numeric IP address; see [Password reset](docs/PASSWORD-RESET.md) for the required network isolation and header overwrite contract. The integration repository must explicitly configure its proxy; no external deployment is configured by this change.

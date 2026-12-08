@@ -44,9 +44,13 @@ class RememberMeHttpPostgresTest {
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
     private final List<Integer> created=new ArrayList<>();
+    private final List<Long> supportTickets=new ArrayList<>();
     private MockMvc mvc;
     @BeforeEach void setup(){mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();}
-    @AfterEach void cleanup(){for(int id:created)users.findById(id).ifPresent(accounts::delete);}
+    @AfterEach void cleanup(){
+        for(long id:supportTickets)db.update("delete from support_messages where id=?",id);
+        for(int id:created)users.findById(id).ifPresent(accounts::delete);
+    }
     private UserAccount player(){String k="be87http_"+UUID.randomUUID().toString().replace("-","");var u=auth.register(k+"@example.org",k,"Test","Player",PASSWORD);created.add(u.getId());return u;}
     private UserAccount fresh(Integer id){return users.findById(id).orElseThrow();}
     private int role(String name){return roles.findByNameIgnoreCase(name).orElseThrow().getId();}
@@ -192,5 +196,86 @@ class RememberMeHttpPostgresTest {
     @Test void swaggerDocumentsOptionalBooleanAndLogoutCsrf()throws Exception{
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andExpect(jsonPath("$.components.schemas.LoginRequest.properties.rememberMe.type").value("boolean"))
             .andExpect(jsonPath("$.paths['/api/auth/logout'].post.responses['403']").exists());
+    }
+
+    private static final String SUPPORT="/api/support/messages";
+    private Map<String,String> supportBody(boolean guestFields){
+        var body=new HashMap<>(Map.of("type","SUPPORT","subject","Synthetic support "+UUID.randomUUID(),"message","Synthetic support message for HTTP regression."));
+        if(guestFields){body.put("name","Guest Fixture");body.put("email","guest-"+UUID.randomUUID()+"@example.org");}
+        return body;
+    }
+    private ResultActions sendSupport(Handshake c,Map<String,String> body,String... cookies)throws Exception{
+        var req=post(SUPPORT).session(c.session()).header("X-CSRF-TOKEN",c.csrf()).contentType("application/json").content(json.writeValueAsString(body));
+        if(cookies.length>0)req.cookie(Arrays.stream(cookies).map(this::cookie).toArray(Cookie[]::new));
+        return mvc.perform(req);
+    }
+    private long supportId(MvcResult r)throws Exception{
+        long id=tree(r).path("ticketId").asLong();assertTrue(id>0);supportTickets.add(id);return id;
+    }
+    private void assertSupportOwner(long ticket,UserAccount user){
+        var row=db.queryForMap("select user_id,name,email from support_messages where id=?",ticket);
+        assertEquals(user.getId(),row.get("user_id"));assertEquals(user.getUsername(),row.get("name"));assertEquals(user.getEmail(),row.get("email"));
+    }
+    private void assertAnonymousSupport(long ticket,Map<String,String> body){
+        var row=db.queryForMap("select user_id,name,email from support_messages where id=?",ticket);
+        assertNull(row.get("user_id"));assertEquals(body.get("name"),row.get("name"));assertEquals(body.get("email"),row.get("email"));
+    }
+    @Test void rememberedSupportWithoutContactFieldsRestoresIdentity()throws Exception{
+        var u=player();var l=remembered(u);l.session().invalidate();var c=csrf(null,l.bearer());
+        assertNull(c.session().getAttribute(SessionIdentityService.KEY));
+        var r=sendSupport(c,supportBody(false),l.bearer()).andExpect(status().isOk()).andReturn();
+        long id=supportId(r);assertSupportOwner(id,u);assertNotNull(bearer(r));assertNotEquals(l.bearer(),bearer(r));
+        assertEquals(u.getId(),r.getRequest().getSession(false).getAttribute(SessionIdentityService.KEY));
+        assertEquals("no-store",r.getResponse().getHeader("Cache-Control"));
+        mvc.perform(get(SUPPORT).session((MockHttpSession)r.getRequest().getSession(false))).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+    }
+    @Test void rememberedSupportIgnoresSuppliedGuestIdentity()throws Exception{
+        var u=player();var l=remembered(u);l.session().invalidate();
+        var r=sendSupport(csrf(null,l.bearer()),supportBody(true),l.bearer()).andExpect(status().isOk()).andReturn();
+        assertSupportOwner(supportId(r),u);
+    }
+    @Test void ordinaryAndPreviouslyRestoredSessionsStillOwnSupportTickets()throws Exception{
+        var u=player();var ordinary=login(u,"false",null,null,false);
+        assertSupportOwner(supportId(sendSupport(csrf(ordinary.session(),null),supportBody(false)).andExpect(status().isOk()).andReturn()),u);
+        var l=remembered(u);l.session().invalidate();var restored=me(l.bearer(),null,200);
+        var c=csrf((MockHttpSession)restored.getRequest().getSession(false),bearer(restored));
+        assertSupportOwner(supportId(sendSupport(c,supportBody(false),bearer(restored)).andExpect(status().isOk()).andReturn()),u);
+    }
+    @Test void guestSupportStillAllowsAnonymousContact()throws Exception{
+        var c=csrf(null,null);var body=supportBody(true);
+        var r=sendSupport(c,body).andExpect(status().isOk()).andReturn();assertAnonymousSupport(supportId(r),body);
+        assertNull(c.session().getAttribute(SessionIdentityService.KEY));
+        sendSupport(csrf(null,null),supportBody(false)).andExpect(status().isBadRequest());
+    }
+    @Test void revokedExpiredMalformedAndDuplicateCookiesCannotClaimSupportIdentity()throws Exception{
+        var u=player();var revoked=remembered(u);remember.revokeCookie(revoked.bearer());
+        var expired=remembered(u);db.update("update remember_me_tokens set expires_at=? where id=?",java.sql.Timestamp.from(Instant.now().minusSeconds(1)),device(expired.bearer()));
+        var valid=remembered(u);
+        for(String[] credentials:List.of(new String[]{revoked.bearer()},new String[]{expired.bearer()},new String[]{"invalid"},new String[]{valid.bearer(),"invalid"})){
+            var c=csrf(null,null);var body=supportBody(true);var r=sendSupport(c,body,credentials).andExpect(status().isOk()).andReturn();
+            assertAnonymousSupport(supportId(r),body);assertNull(c.session().getAttribute(SessionIdentityService.KEY));assertNull(bearer(r));
+        }
+        assertTrue(remember.deviceActive(fresh(u.getId()),device(valid.bearer())));
+    }
+    @Test void staleAuthenticatedSessionCannotFallBackToGuestOrAnotherRememberedUser()throws Exception{
+        var u=player();var l=login(u,"false",null,null,false);var other=remembered(player());var c=csrf(l.session(),null);
+        c.session().setAttribute(SessionIdentityService.STAMP,"revoked-stamp");
+        long count=db.queryForObject("select count(*) from support_messages",Long.class);
+        var r=sendSupport(c,supportBody(true),other.bearer()).andExpect(status().isUnauthorized()).andReturn();
+        assertNull(bearer(r));assertEquals(count,db.queryForObject("select count(*) from support_messages",Long.class).longValue());
+    }
+    @Test void rememberedSupportDoesNotRestoreWithoutCsrf()throws Exception{
+        var u=player();var l=remembered(u);l.session().invalidate();var c=csrf(null,l.bearer());
+        long count=db.queryForObject("select count(*) from support_messages",Long.class);
+        var r=mvc.perform(post(SUPPORT).session(c.session()).cookie(cookie(l.bearer())).contentType("application/json").content(json.writeValueAsString(supportBody(false))))
+            .andExpect(status().isForbidden()).andReturn();
+        assertNull(bearer(r));assertNull(c.session().getAttribute(SessionIdentityService.KEY));assertEquals(count,db.queryForObject("select count(*) from support_messages",Long.class).longValue());
+    }
+    @Test void restoredSupportTicketRemainsPrivateToOwner()throws Exception{
+        var u=player();var l=remembered(u);l.session().invalidate();
+        long id=supportId(sendSupport(csrf(null,l.bearer()),supportBody(false),l.bearer()).andExpect(status().isOk()).andReturn());
+        var other=login(player(),"false",null,null,false);
+        mvc.perform(get(SUPPORT+"/"+id+"/replies").session(other.session())).andExpect(status().isForbidden());
+        mvc.perform(get(SUPPORT).session(other.session())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 }

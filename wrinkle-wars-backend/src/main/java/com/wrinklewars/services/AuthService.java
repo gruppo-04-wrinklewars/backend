@@ -48,7 +48,8 @@ public class AuthService {
         String mail=email==null?"":email.trim().toLowerCase(Locale.ROOT);
         String nick=username==null?"":username.trim();
         if(!mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")||nick.length()<2||nick.length()>50||
-            password==null||password.length()<8||password.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Dati registrazione non validi");
+            mail.length()>254||(name!=null&&name.length()>80)||(surname!=null&&surname.length()>80)||
+            !PasswordPolicy.valid(password,8)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Dati registrazione non validi");
         if(users.existsByEmailIgnoreCase(mail)||users.existsByUsernameIgnoreCase(nick))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Email o nickname già utilizzati");
         int roleId=roles.findByNameIgnoreCase("USER").orElseThrow().getId();
@@ -148,11 +149,11 @@ public class AuthService {
         String n=name==null?"":name.strip(), c=surname==null?"":surname.strip();
         String mail=email==null?"":email.strip().toLowerCase(Locale.ROOT);
         if(n.length()<2||n.length()>80||c.length()<2||c.length()>80||
-           !mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || mail.endsWith(".local"))
+           !mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || mail.length()>254 || mail.endsWith(".local"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Inserisci nome, cognome ed email reali validi");
         if(users.findByEmailIgnoreCase(mail).filter(other -> !other.getId().equals(user.getId())).isPresent())
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Email gia utilizzata");
-        if(newPassword==null||newPassword.length()<12||newPassword.length()>72||
+        if(!PasswordPolicy.valid(newPassword,12)||
            !newPassword.matches("(?s).*[A-Z].*")||!newPassword.matches("(?s).*[a-z].*")||
            !newPassword.matches("(?s).*[0-9].*")||encoder.matches(newPassword,user.getPasswordHash()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Usa una password nuova di almeno 12 caratteri con maiuscole, minuscole e numeri");
@@ -173,7 +174,7 @@ public class AuthService {
         em.refresh(user,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if(!user.isActive()||user.isDeleted()||!stamp.equals(com.wrinklewars.security.SessionIdentityService.stamp(user)))throw bad();
         if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");
-        if(newPassword==null||newPassword.length()<8||newPassword.length()>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
+        if(!PasswordPolicy.valid(newPassword,8)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
         user.setPasswordHash(encoder.encode(newPassword));users.saveAndFlush(user);
         rememberedTokens.revokeAll(user.getId());return user;
     }
