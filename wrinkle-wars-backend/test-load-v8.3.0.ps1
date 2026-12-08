@@ -31,8 +31,18 @@ try {
     # Real process restart on the same disposable database; never log the synthetic bearer.
     New-Item -ItemType Directory -Path $state | Out-Null
     Run 'docker' @('run','--rm','--network',$network,'-v',"${app}/src/test/load:/load:ro",'-v',"${state}:/state",'node:22-alpine','node','/load/remember-restart.mjs','before')
+    # Read only the synthetic account ID, never its stored cookie. Compare physical attendance rows.
+    $fixtureId=[int]((Get-Content -LiteralPath (Join-Path $state 'remember-fixture.json') -Raw | ConvertFrom-Json).id)
+    if($fixtureId -le 0){throw 'Invalid synthetic account ID'}
+    $attendanceSql="SELECT id::text || ':' || access_date::text FROM user_daily_access WHERE user_id=$fixtureId ORDER BY access_date"
+    $attendanceBefore=@(& docker exec $db psql -U postgres -d wrinklewars -At -c $attendanceSql)
+    if($LASTEXITCODE -ne 0 -or $attendanceBefore.Count -lt 1){throw 'Missing attendance before restart'}
     Run 'docker' @('restart',$backend)
     Run 'docker' @('run','--rm','--network',$network,'-v',"${app}/src/test/load:/load:ro",'-v',"${state}:/state",'node:22-alpine','node','/load/remember-restart.mjs','after')
+    $attendanceAfter=@(& docker exec $db psql -U postgres -d wrinklewars -At -c $attendanceSql)
+    if($LASTEXITCODE -ne 0){throw 'Attendance read after restart failed'}
+    foreach($row in $attendanceBefore){if($attendanceAfter -notcontains $row){throw 'An existing daily access row was lost across restart'}}
+    Write-Host 'DAILY ACCESS RESTART SMOKE: SUCCESS (existing attendance rows preserved)' -ForegroundColor Green
     Write-Host 'LOAD TEST: SUCCESS (local isolated containers)' -ForegroundColor Green
 } finally {
     if($backendCreated){
