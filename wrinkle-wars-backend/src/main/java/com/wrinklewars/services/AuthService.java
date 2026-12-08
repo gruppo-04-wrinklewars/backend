@@ -16,6 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class AuthService {
+    @org.springframework.beans.factory.annotation.Value("${WW_DEMO_FIXED_STAFF:false}")
+    private boolean fixedDemoStaff;
+
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
     private final UserAccountRepository users;
     private final RoleRepository roles;
@@ -175,6 +178,7 @@ public class AuthService {
         user=users.findForUpdate(user.getId()).orElseThrow(AuthService::bad);
         if(em!=null)em.refresh(user,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if(!user.isActive()||user.isDeleted()||!expectedStamp.equals(com.wrinklewars.security.SessionIdentityService.stamp(user)))throw bad();
+        if (com.wrinklewars.security.DemoStaffPolicy.fixed(fixedDemoStaff, user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Credenziali staff dimostrative fisse");
         boolean staff=roles.findById(user.getRoleId())
             .map(r -> java.util.Set.of("OWNER","ADMIN","DEVELOPER").contains(r.getName().toUpperCase(Locale.ROOT)))
             .orElse(false);
@@ -210,6 +214,7 @@ public class AuthService {
         user=users.findForUpdate(user.getId()).orElseThrow(AuthService::bad);
         em.refresh(user,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if(!user.isActive()||user.isDeleted()||!stamp.equals(com.wrinklewars.security.SessionIdentityService.stamp(user)))throw bad();
+        if (com.wrinklewars.security.DemoStaffPolicy.fixed(fixedDemoStaff, user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Credenziali staff dimostrative fisse");
         if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");
         if(!PasswordPolicy.valid(newPassword,8)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
         user.setPasswordHash(encoder.encode(newPassword));users.saveAndFlush(user);

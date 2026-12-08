@@ -55,7 +55,7 @@ jobs:
           -Dspring.jpa.hibernate.ddl-auto=update
           -Dspring.jpa.properties.hibernate.hbm2ddl.halt_on_error=true
           -Dww.notifications.scan-ms=3600000
-      - name: Verify all 398 versioned tests ran successfully
+      - name: Verify all 400 versioned tests ran successfully
         shell: bash
         run: |
           python3 - <<'PYTHON'
@@ -68,8 +68,10 @@ jobs:
               for key in totals:
                   totals[key] += int(suite.attrib.get(key, 0))
           print(totals)
-          assert totals == dict(tests=398, errors=0, failures=0, skipped=0), totals
-          assert len(reports) == 49, len(reports)
+          assert totals == dict(tests=400, errors=0, failures=0, skipped=0), totals
+          assert len(reports) == 50, len(reports)
+          demo = Path('target/surefire-reports/TEST-com.wrinklewars.DemoStaffPolicyTest.xml')
+          assert demo.is_file() and int(ET.parse(demo).getroot().attrib['tests']) == 2, 'Demo staff policy suite missing'
           mailer = Path('target/surefire-reports/TEST-com.wrinklewars.services.PasswordResetMailerTest.xml')
           assert mailer.is_file() and int(ET.parse(mailer).getroot().attrib['tests']) == 7
           for name, count in [('DailyAccessHttpPostgresTest', 10), ('RecoveryClientAddressTest', 10), ('AccountValidationHttpPostgresTest', 14), ('BackofficeSafetyHttpPostgresTest', 10), ('BattleReplayHttpPostgresTest', 10), ('MaintenanceModesHttpPostgresTest', 12), ('PublicContentHttpPostgresTest', 10), ('AvatarHttpPostgresTest', 15), ('RememberMeHttpPostgresTest', 26), ('RememberMePersistencePostgresTest', 12), ('DashboardHistoryPostgresTest', 12), ('DashboardEconomyPostgresTest', 7), ('CatalogImageSeedPostgresTest', 12), ('CatalogImageHttpPostgresTest', 14), ('DeckCatalogPackHttpPostgresTest', 14), ('ShopConcurrencyPostgresTest', 5), ('Be16To32PostgresTest', 8), ('RewardSlotPolicyTest', 4), ('BackofficeApiContractsHttpPostgresTest', 15), ('PlayerApiContractsHttpPostgresTest', 12), ('DirectTradeHttpPostgresTest', 14), ('DirectTradeConcurrencyPostgresTest', 2), ('SocialTradeServiceTest', 13)]:

@@ -24,6 +24,7 @@ services:
   backend:
     build: .
     environment:
+      WW_DEMO_FIXED_STAFF: ${WW_DEMO_FIXED_STAFF:-false}
       WW_RESET_EMAIL_PROVIDER: ${WW_RESET_EMAIL_PROVIDER:-mailpit}
       WW_RESET_EMAIL_API_KEY: ${WW_RESET_EMAIL_API_KEY:-}
       WW_RESET_EMAIL_FROM: ${WW_RESET_EMAIL_FROM:-}
