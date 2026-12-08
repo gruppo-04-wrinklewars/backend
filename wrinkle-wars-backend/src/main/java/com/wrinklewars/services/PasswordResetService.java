@@ -19,6 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 /** Issues and consumes password recovery tokens under the account row lock. */
 @Service
 public class PasswordResetService {
+    @org.springframework.beans.factory.annotation.Value("${WW_DEMO_FIXED_STAFF:false}")
+    private boolean fixedDemoStaff;
+
     static final long TOKEN_TTL_MINUTES = 15;
     private final UserAccountRepository users;
     private final PasswordEncoder encoder;
@@ -60,8 +63,8 @@ public class PasswordResetService {
         rememberedTokens.revokeAll(user.getId());
         // Existing session stamps include the password hash and revocation epoch.
     }
-    private static boolean eligible(UserAccount user) {
-        return user != null && user.isActive() && !user.isDeleted() && !user.isStaffSetupRequired();
+    private boolean eligible(UserAccount user) {
+        return user != null && user.isActive() && !user.isDeleted() && !user.isStaffSetupRequired() && !com.wrinklewars.security.DemoStaffPolicy.fixed(fixedDemoStaff, user);
     }
     static String hash(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII))); }
