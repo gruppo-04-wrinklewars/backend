@@ -30,12 +30,13 @@ public class ProfileController {
     private final ChallengeRepository challenges;
     private final SocialService social;
     private final RememberMeHttp remembered;
+    private final DailyAccessService dailyAccess;
     public ProfileController(SessionIdentityService sessionIdentity,AccountService account,
         AuthService auth,EconomyService economy,GameService game,
         CardInstanceRepository instances,CardCatalogRepository catalog,
-        PackPurchaseRepository purchases,ChallengeRepository challenges,SocialService social,RememberMeHttp remembered) {
+        PackPurchaseRepository purchases,ChallengeRepository challenges,SocialService social,RememberMeHttp remembered,DailyAccessService dailyAccess) {
         this.sessionIdentity=sessionIdentity;this.account=account;this.auth=auth;this.economy=economy;
-        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.challenges=challenges;this.social=social;this.remembered=remembered;
+        this.game=game;this.instances=instances;this.catalog=catalog;this.purchases=purchases;this.challenges=challenges;this.social=social;this.remembered=remembered;this.dailyAccess=dailyAccess;
     }
     @GetMapping("/profile") public AuthResponse profile(HttpServletRequest req) {return AuthResponse.from(sessionIdentity.require(req));}
     @PatchMapping("/profile") public AuthResponse edit(@RequestBody ProfileEditRequest values,HttpServletRequest req) {
@@ -71,10 +72,11 @@ public class ProfileController {
         UserAccount u=sessionIdentity.require(req);int id=u.getId();
         var battles=game.history(id,0,HistoryPage.RECENT_LIMIT);
         var latestTrades=social.trades(id,0,HistoryPage.RECENT_LIMIT);
+        LocalDate today=LocalDate.now(EconomyService.ROMA);
         return new DashboardResponse(AuthResponse.from(u),u.getDailyStreak(),
             purchases.countByUserIdAndStatus(id,"UNOPENED"),battles,
             latestTrades.stream().map(DashboardTrade::from).toList(),
             u.getCreditBalance(),game.usedSlotsToday(id),u.getBestStreak(),
-            economy.dailyCredits(id,LocalDate.now(EconomyService.ROMA)),com.wrinklewars.engine.RewardSlotPolicy.DAILY_LIMIT,battles,latestTrades);
+            economy.dailyCredits(id,today),com.wrinklewars.engine.RewardSlotPolicy.DAILY_LIMIT,battles,latestTrades,dailyAccess.week(id,today));
     }
 }

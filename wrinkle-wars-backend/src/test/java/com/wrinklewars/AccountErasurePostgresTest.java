@@ -68,7 +68,7 @@ class AccountErasurePostgresTest {
         assertEquals(1,game.usedSlotsToday(keep));
         accounts.delete(erased);
         assertFalse(users.existsById(remove));
-        for(String table:java.util.List.of("decks","card_instances","pack_purchases","credit_transactions","cookie_preferences","privacy_acceptances","consent_history","challenge_card_snapshots"))assertEquals(0,count(table,"user_id",remove),table);
+        for(String table:java.util.List.of("decks","card_instances","pack_purchases","credit_transactions","cookie_preferences","privacy_acceptances","consent_history","challenge_card_snapshots","user_daily_access"))assertEquals(0,count(table,"user_id",remove),table);
         assertEquals("CANCELLED",challenges.findById(pending).orElseThrow().getStatus());
         assertEquals("CANCELLED",trades.findById(trade).orElseThrow().getStatus());
         assertEquals("AVAILABLE",instances.findById(spareKeep).orElseThrow().getStatus());

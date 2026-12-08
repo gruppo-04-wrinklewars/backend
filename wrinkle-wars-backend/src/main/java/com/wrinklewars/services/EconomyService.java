@@ -36,6 +36,14 @@ public class EconomyService {
      */
     @Transactional
     public int recordTransaction(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent,String description) {
+        return recordAt(user,value,type,challenge,purchase,opponent,description,Instant.now());
+    }
+    /** Uses the same instant as the locked attendance update, even across midnight. */
+    @Transactional
+    public int recordDailyLogin(UserAccount user,Instant accessedAt) {
+        return recordAt(user,3,"DAILY_LOGIN",null,null,null,null,accessedAt);
+    }
+    private int recordAt(UserAccount user,int value,String type,Long challenge,Long purchase,Integer opponent,String description,Instant occurredAt) {
         if(value==0) return user.getCreditBalance();
         long result = (long) user.getCreditBalance()+value;
         if(result<0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Crediti insufficienti");
@@ -47,7 +55,7 @@ public class EconomyService {
         CreditTransaction trans=new CreditTransaction();
         trans.setUserId(user.getId()); trans.setTransactionTypeId(t.getId());trans.setAmount(value);
         trans.setChallengeId(challenge);trans.setPurchaseId(purchase);trans.setOpponentId(opponent);
-        trans.setDescription(description);trans.setCreatedAt(Instant.now()); ledger.save(trans);
+        trans.setDescription(description);trans.setCreatedAt(occurredAt); ledger.save(trans);
         return (int)result;
     }
 }
