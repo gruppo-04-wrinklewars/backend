@@ -26,6 +26,7 @@ public class SessionIdentityService {
     public static final String KEY = "wrinklewars.user";
     private final UserAccountRepository repository;
     private final RememberMeHttp remembered;
+    private final com.wrinklewars.services.AuthService auth;
     private static final Duration ONLINE_WINDOW = Duration.ofMinutes(2);
     private record Seen(Integer userId, HttpSession session, Instant at) {}
     private final Map<String, Seen> presence = new ConcurrentHashMap<>();
@@ -109,10 +110,11 @@ public class SessionIdentityService {
         session.setAttribute(KEY,user.getId()); session.setAttribute(STAMP,stamp(user));
     }
     /** Constructor retained for isolated presence and identity tests. */
-    public SessionIdentityService(UserAccountRepository repository) { this(repository,null); }
+    public SessionIdentityService(UserAccountRepository repository) { this(repository,null,null); }
+    public SessionIdentityService(UserAccountRepository repository,RememberMeHttp remembered) {this(repository,remembered,null);}
     @org.springframework.beans.factory.annotation.Autowired
-    public SessionIdentityService(UserAccountRepository repository,RememberMeHttp remembered) {
-        this.repository=repository;this.remembered=remembered;
+    public SessionIdentityService(UserAccountRepository repository,RememberMeHttp remembered,com.wrinklewars.services.AuthService auth) {
+        this.repository=repository;this.remembered=remembered;this.auth=auth;
     }
     /**
      * Reloads the authenticated account and rejects invalid or revoked sessions.
@@ -154,6 +156,11 @@ public class SessionIdentityService {
             if (!uri.equals("/api/auth/me") && !uri.equals("/api/auth/staff/activate"))
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "STAFF_SETUP_REQUIRED: completa nome, cognome, email e cambio password dal modulo di primo accesso");
+        }
+        if(auth!=null&&!user.isStaffSetupRequired()) {
+            HttpSession current=request.getSession(false);
+            user=auth.recordAuthenticatedAccess(user,(String)current.getAttribute(STAMP),current.getAttribute(RememberMeHttp.DEVICE));
+            if(user==null){current.invalidate();throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Sessione scaduta: accedi nuovamente");}
         }
         recordPresence(request, user);
         return user;

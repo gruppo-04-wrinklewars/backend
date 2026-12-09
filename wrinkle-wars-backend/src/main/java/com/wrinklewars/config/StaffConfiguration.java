@@ -25,6 +25,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  */
 @Configuration
 public class StaffConfiguration {
+    @org.springframework.beans.factory.annotation.Value("${WW_DEMO_FIXED_STAFF:false}")
+    private boolean fixedDemoStaff;
+
     static record StaffCredential(String role, String username, String email, String password) {}
 
     /**
@@ -104,6 +107,29 @@ public class StaffConfiguration {
                     boolean matchesLegacyDefault = legacyDefaultEmail(c.role()).equalsIgnoreCase(savedEmail);
                     boolean matchesCurrentDefault = c.email().equalsIgnoreCase(savedEmail);
 
+                    // Explicit demo mode restores only recognized bootstrap identities.
+                    // Never re-enable a disabled account or override a role change/suppression.
+                    if (fixedDemoStaff && (c.username().equals(staff.getBootstrapIdentity()) ||
+                        (staff.getBootstrapIdentity() == null && c.username().equals(staff.getUsername()) &&
+                         (matchesLegacyDefault || matchesCurrentDefault)))) {
+                        if (users.findByEmailIgnoreCase(c.email()).filter(other -> !other.getId().equals(staff.getId())).isPresent())
+                            throw new IllegalStateException("Demo staff email already assigned to another account");
+                        boolean changed = false;
+                        if (!matchesCurrentDefault) { staff.setEmail(c.email()); changed = true; }
+                        if (!encoder.matches(c.password(), staff.getPasswordHash())) {
+                            staff.setPasswordHash(encoder.encode(c.password())); changed = true;
+                        }
+                        if (staff.isStaffSetupRequired()) { staff.setStaffSetupRequired(false); changed = true; }
+                        if (staff.getBootstrapIdentity() == null) { staff.setBootstrapIdentity(c.username()); changed = true; }
+                        if (changed) {
+                            staff.clearPasswordReset();
+                            staff.setUpdatedAt(Instant.now());
+                            users.saveAndFlush(staff);
+                        }
+                        System.out.println("[STAFF] " + c.role() + " demo credentials configured");
+                        continue;
+                    }
+
                     // A personalized email identifies an already activated staff account.
                     // The bootstrap email with a cleared setup flag is also preserved.
                     if ((!matchesLegacyDefault && !matchesCurrentDefault) ||
@@ -142,7 +168,7 @@ public class StaffConfiguration {
                         + ": email iniziale gia' usata da un altro utente");
                 UserAccount staff = new UserAccount(c.username(), c.email(),
                     encoder.encode(c.password()), roleId);
-                staff.setStaffSetupRequired(true);
+                staff.setStaffSetupRequired(!fixedDemoStaff);
                 staff.setBootstrapIdentity(c.username());
                 users.saveAndFlush(staff);
                 System.out.println("[STAFF] " + c.role() + " created: " + c.email());

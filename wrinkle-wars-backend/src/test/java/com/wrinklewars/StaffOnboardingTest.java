@@ -25,11 +25,12 @@ class StaffOnboardingTest {
             mock(PackPurchaseRepository.class),mock(ElderCardRepository.class),
             mock(CardInstanceRepository.class),mock(DeckRepository.class),
             mock(DeckCompositionRepository.class),mock(GameModeConfigurationRepository.class),
-            encoder,mock(EconomyService.class),mock(com.wrinklewars.repositories.RememberMeTokenRepository.class));
+            encoder,mock(EconomyService.class),mock(com.wrinklewars.repositories.RememberMeTokenRepository.class),mock(DailyAccessService.class));
     }
     UserAccount pending(){
         UserAccount user=new UserAccount("staff_admin","admin@staff.wrinklewars.local","hash",2);
         user.setId(14);user.setStaffSetupRequired(true);
+        when(users.findForUpdate(14)).thenReturn(Optional.of(user));
         return user;
     }
     @Test void firstLoginSetsStaffIdentityAndNewPassword(){

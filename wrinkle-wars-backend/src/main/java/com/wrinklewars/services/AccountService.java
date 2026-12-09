@@ -15,6 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class AccountService {
+    @org.springframework.beans.factory.annotation.Value("${WW_DEMO_FIXED_STAFF:false}")
+    private boolean fixedDemoStaff;
+
     private final EntityManager em;
     private final UserAccountRepository users;
     private final SocialService social;
@@ -24,6 +27,8 @@ public class AccountService {
     }
     @Transactional
     public UserAccount profile(UserAccount user,String name,String surname,String nickname,String mail) {
+        if (com.wrinklewars.security.DemoStaffPolicy.fixed(fixedDemoStaff, user) && mail != null && !mail.trim().equalsIgnoreCase(user.getEmail()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Credenziali staff dimostrative fisse");
         if(nickname!=null) {
             String n=nickname.trim();
             if(n.length()<2||n.length()>50)throw bad("Nickname non valido");

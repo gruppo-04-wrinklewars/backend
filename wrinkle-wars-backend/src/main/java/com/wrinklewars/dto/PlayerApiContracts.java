@@ -55,6 +55,12 @@ public final class PlayerApiContracts {
         public static DashboardTrade from(TradeResponse t) {return new DashboardTrade(t.id(),t.senderId(),t.recipientId(),
             "COUNTER_OFFERED".equals(t.status())?"PENDING":t.status(),t.createdAt(),t.expiresAt(),t.acceptedAt(),t.completedAt());}
     }
+    /** ISO dates refer to the Europe/Rome calendar, not UTC timestamps. */
+    public record WeeklyAccessDay(@Schema(type="string",format="date") String date,
+        @Schema(description="An access was recorded for this date; false means no observed access, not proof of historical absence") boolean accessed) {}
+    public record WeeklyAccess(@Schema(type="string",format="date",description="Monday of the current Rome week") String weekStart,
+        @Schema(type="string",format="date") String today,
+        @Schema(description="Exactly seven days in Monday-to-Sunday order") List<WeeklyAccessDay> days) {}
     public record DashboardResponse(AuthResponse user,int streak,long unopenedPacks,
         @Schema(deprecated=true,description="Compatibility alias of latestBattles; replay is available only in the match detail") List<BattleSummary> matches,
         @Schema(deprecated=true,description="Legacy compact trade fields; use latestTrades") List<DashboardTrade> trades,int credits,int rewardedMatchesToday,
@@ -62,7 +68,8 @@ public final class PlayerApiContracts {
         @Schema(description="Positive DAILY_LOGIN and CHALLENGE_REWARD credits earned today in Europe/Rome") long dailyCredits,
         @Schema(description="Daily reward slot limit") int maxRewardedMatches,
         @Schema(description="At most five completed battles, newest completion first") List<BattleSummary> latestBattles,
-        @Schema(description="At most five trade proposals, newest creation first") List<TradeResponse> latestTrades) {}
+        @Schema(description="At most five trade proposals, newest creation first") List<TradeResponse> latestTrades,
+        @Schema(description="Observed access dates for the current Europe/Rome calendar week") WeeklyAccess weeklyAccess) {}
     /** Completed match detail; replay is typed and the legacy string remains available during client migration. */
     public record MatchResponse(Long id,Long seed,String opponentName,
         @Schema(allowableValues={"BASE","AILMENTS"}) String mode,@JsonProperty("isChallenger") boolean isChallenger,@JsonFormat(shape=JsonFormat.Shape.STRING) Instant createdAt,

@@ -8,7 +8,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | GET /api/profile/stats | ProfileStats | matches, wins, uniqueCards, catalogSize; database aggregates over the entire history |
 | GET /api/credits | CreditsResponse | credits, rewardedMatchesToday, maxRewardedMatches |
 | GET /api/streak | StreakResponse | streak |
-| GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, credits, rewardedMatchesToday, maxRewardedMatches, latestBattles, latestTrades (maximum five); compatibility fields unopenedPacks, matches, trades. See [DASHBOARD.md](DASHBOARD.md). |
+| GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, credits, rewardedMatchesToday, maxRewardedMatches, latestBattles, latestTrades (maximum five), weeklyAccess (Monday-to-Sunday observed dates); compatibility fields unopenedPacks, matches, trades. See [DASHBOARD.md](DASHBOARD.md) and [DAILY_ACCESS.md](DAILY_ACCESS.md). |
 | GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE/Rissa true, AILMENTS/Acciacchi false; deck validation/save and direct/automatic challenges reject AILMENTS with 409 |
 | POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; AILMENTS returns 409; see [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md) |
 | GET /api/battles/history | BattleSummary[] | Completed only; page=0, limit=20 (1–100); no seed/historyJson. Detail separate. |

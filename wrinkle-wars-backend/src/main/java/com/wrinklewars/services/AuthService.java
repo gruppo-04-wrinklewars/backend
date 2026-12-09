@@ -16,6 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class AuthService {
+    @org.springframework.beans.factory.annotation.Value("${WW_DEMO_FIXED_STAFF:false}")
+    private boolean fixedDemoStaff;
+
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
     private final UserAccountRepository users;
     private final RoleRepository roles;
@@ -29,16 +32,17 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final EconomyService economyService;
     private final RememberMeTokenRepository rememberedTokens;
+    private final DailyAccessService dailyAccess;
     public AuthService(UserAccountRepository users,RoleRepository roles,
         CardPackRepository packs,PackPurchaseRepository purchases,
         ElderCardRepository elders,CardInstanceRepository instances,
         DeckRepository decks,DeckCompositionRepository compositions,
         GameModeConfigurationRepository gameModes,
-        PasswordEncoder encoder,EconomyService economyService,RememberMeTokenRepository rememberedTokens) {
+        PasswordEncoder encoder,EconomyService economyService,RememberMeTokenRepository rememberedTokens,DailyAccessService dailyAccess) {
         this.users=users;this.roles=roles;this.packs=packs;
         this.purchases=purchases;this.elders=elders;this.instances=instances;
         this.decks=decks;this.compositions=compositions;this.gameModes=gameModes;
-        this.encoder=encoder;this.economyService=economyService;this.rememberedTokens=rememberedTokens;
+        this.encoder=encoder;this.economyService=economyService;this.rememberedTokens=rememberedTokens;this.dailyAccess=dailyAccess;
     }
     /**
      * Validates account data, creates the user and allocates starter resources in one transaction.
@@ -55,8 +59,10 @@ public class AuthService {
         int roleId=roles.findByNameIgnoreCase("USER").orElseThrow().getId();
         UserAccount user=new UserAccount(nick,mail,encoder.encode(password),roleId);
         user.setName(name); user.setSurname(surname);
-        user.setDailyStreak(1);user.setLastLoginAt(Instant.now());
+        Instant now=Instant.now();
+        user.setDailyStreak(1);user.setLastLoginAt(now);
         user = users.saveAndFlush(user);
+        dailyAccess.recordLocked(user.getId(),now.atZone(EconomyService.ROMA).toLocalDate());
         initializeStarter(user);
         return user;
     }
@@ -115,22 +121,51 @@ public class AuthService {
     /**
      * Updates login timestamps and awards daily streak credits at most once per Rome calendar day.
      */
-    private void updateStreak(UserAccount user) {
-        Instant now=Instant.now();
+    private void updateStreak(UserAccount user) {updateStreak(user,Instant.now(),true);}
+
+    private static LocalDate accessDate(UserAccount user){
+        return user.getLastLoginAt()==null?null:user.getLastLoginAt().atZone(EconomyService.ROMA).toLocalDate();
+    }
+
+    private void updateStreak(UserAccount user,Instant now,boolean explicitLogin) {
         LocalDate today=now.atZone(EconomyService.ROMA).toLocalDate();
-        LocalDate previous=user.getLastLoginAt()==null?null:user.getLastLoginAt().atZone(EconomyService.ROMA).toLocalDate();
-        // Keep the actual last successful access, even within the same day.
-        // Daily rewards remain tied to the previous Rome calendar day.
-        user.setLastLoginAt(now);
-        if(previous==null||!previous.equals(today)) {
-            int next=previous!=null&&previous.plusDays(1).equals(today) ? user.getDailyStreak()+1 : 1;
-            user.setDailyStreak(next);
-            if(next>1) {
-                economyService.recordTransaction(user,3,"DAILY_LOGIN",null,null,null);
-                return;
+        LocalDate previous=accessDate(user);
+        // Never move the reward cursor backwards after a clock correction.
+        if(previous!=null&&previous.isAfter(today))return;
+        dailyAccess.recordLocked(user.getId(),today);
+        if(today.equals(previous)) {
+            if(explicitLogin&&now.isAfter(user.getLastLoginAt())) {
+                user.setLastLoginAt(now);users.save(user);
             }
+            return;
         }
-        users.save(user);
+        user.setLastLoginAt(now);
+        int next=previous!=null&&previous.plusDays(1).equals(today)?user.getDailyStreak()+1:1;
+        user.setDailyStreak(next);
+        if(next>1)economyService.recordDailyLogin(user,now);
+        else users.save(user);
+    }
+
+    /**
+     * First valid activity of a new Rome day counts as an access. Reload under the same
+     * account lock as password/remembered login before changing attendance or economy.
+     * A same-day observed account needs no write; a legacy same-day account may gain its
+     * first calendar observation without gaining a second reward.
+     * Returns null if the credential was revoked while acquiring the lock.
+     */
+    @Transactional
+    public UserAccount recordAuthenticatedAccess(UserAccount observed,String expectedStamp,Object device) {
+        LocalDate today=LocalDate.now(EconomyService.ROMA);
+        if(today.equals(accessDate(observed))&&dailyAccess.recorded(observed.getId(),today))return observed;
+        UserAccount locked=users.findForUpdate(observed.getId()).orElse(null);
+        if(locked==null)return null;
+        em.refresh(locked,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if(!locked.isActive()||locked.isDeleted()||locked.isStaffSetupRequired()||
+            !com.wrinklewars.security.SessionIdentityService.stamp(locked).equals(expectedStamp))return null;
+        if(device!=null&&(!(device instanceof java.util.UUID id)||
+            !rememberedTokens.existsByIdAndUserIdAndCredentialStampAndExpiresAtAfter(id,locked.getId(),expectedStamp,Instant.now())))return null;
+        updateStreak(locked,Instant.now(),false);
+        return locked;
     }
     /** Records a successful remembered login inside the caller's locked account transaction. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
@@ -139,6 +174,11 @@ public class AuthService {
     @Transactional
     public UserAccount activateStaff(UserAccount user,String name,String surname,String email,
                                     String oldPassword,String newPassword) {
+        String expectedStamp=com.wrinklewars.security.SessionIdentityService.stamp(user);
+        user=users.findForUpdate(user.getId()).orElseThrow(AuthService::bad);
+        if(em!=null)em.refresh(user,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if(!user.isActive()||user.isDeleted()||!expectedStamp.equals(com.wrinklewars.security.SessionIdentityService.stamp(user)))throw bad();
+        if (com.wrinklewars.security.DemoStaffPolicy.fixed(fixedDemoStaff, user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Credenziali staff dimostrative fisse");
         boolean staff=roles.findById(user.getRoleId())
             .map(r -> java.util.Set.of("OWNER","ADMIN","DEVELOPER").contains(r.getName().toUpperCase(Locale.ROOT)))
             .orElse(false);
@@ -151,7 +191,8 @@ public class AuthService {
         if(n.length()<2||n.length()>80||c.length()<2||c.length()>80||
            !mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || mail.length()>254 || mail.endsWith(".local"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Inserisci nome, cognome ed email reali validi");
-        if(users.findByEmailIgnoreCase(mail).filter(other -> !other.getId().equals(user.getId())).isPresent())
+        Integer accountId=user.getId();
+        if(users.findByEmailIgnoreCase(mail).filter(other -> !other.getId().equals(accountId)).isPresent())
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Email gia utilizzata");
         if(!PasswordPolicy.valid(newPassword,12)||
            !newPassword.matches("(?s).*[A-Z].*")||!newPassword.matches("(?s).*[a-z].*")||
@@ -173,6 +214,7 @@ public class AuthService {
         user=users.findForUpdate(user.getId()).orElseThrow(AuthService::bad);
         em.refresh(user,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if(!user.isActive()||user.isDeleted()||!stamp.equals(com.wrinklewars.security.SessionIdentityService.stamp(user)))throw bad();
+        if (com.wrinklewars.security.DemoStaffPolicy.fixed(fixedDemoStaff, user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Credenziali staff dimostrative fisse");
         if(!encoder.matches(oldPassword==null?"":oldPassword,user.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password attuale errata");
         if(!PasswordPolicy.valid(newPassword,8)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nuova password non valida");
         user.setPasswordHash(encoder.encode(newPassword));users.saveAndFlush(user);

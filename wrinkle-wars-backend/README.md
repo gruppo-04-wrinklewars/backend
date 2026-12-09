@@ -34,7 +34,7 @@ Card and pack images use separate PostgreSQL BYTEA tables with one optional imag
 
 ## Dashboard economy and history (BE-88)
 
-The dashboard adds `bestStreak`, `dailyCredits` and `maxRewardedMatches` while retaining the existing fields. See [DASHBOARD.md](docs/DASHBOARD.md). Recent activity uses `latestBattles` and `latestTrades` (maximum five), and the battle/trade history endpoints use bounded SQL queries. Battle replay remains available only through the match detail.
+The dashboard adds `bestStreak`, `dailyCredits`, `maxRewardedMatches` and `weeklyAccess` while retaining the existing fields. See [DASHBOARD.md](docs/DASHBOARD.md). Recent activity uses `latestBattles` and `latestTrades` (maximum five), and the battle/trade history endpoints use bounded SQL queries. Battle replay remains available only through the match detail.
 
 ## Remembered devices (BE-87)
 
@@ -66,11 +66,11 @@ The backend-only Compose stack captures recovery emails in Mailpit at http://loc
 
 ## Canonical API routes (BE-92)
 
-Use the canonical pack, collection, deck, history and rejection routes. See [LEGACY_ENDPOINT_MIGRATION.md](docs/LEGACY_ENDPOINT_MIGRATION.md) for the seven removed aliases and frontend handoff. Match detail remains at `GET /api/matches/{id}`.
+Use the canonical pack, collection, deck, history and rejection routes. See [LEGACY_ENDPOINT_MIGRATION.md](docs/LEGACY_ENDPOINT_MIGRATION.md) for the seven removed aliases and frontend handoff. Match detail remains at GET /api/matches/{id}.
 
 ## JUnit regression
 
-Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 392 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
+Use Java 21/Maven or the Maven 3.9 image with Java 21. Follow [TESTING.md](docs/TESTING.md) to use synthetic staff fixtures, a new disposable PostgreSQL 17 database and both opt-in flags (`WW_ERASURE_DB_TEST=true`, `WW_BE32_DB_TEST=true`). Override the test datasource and dialect with JVM properties. The current versioned suite contains 404 tests. Check `target/surefire-reports` for zero skips, errors and failures. The original `StaffBootstrapCredentialsTest` is private and is run locally only from an authorized distribution; it is excluded from shared CI. Never use the game database for tests.
 
 ## JavaDoc
 
@@ -102,3 +102,7 @@ Support submissions resolve a valid remembered player device before saving the t
 ## Password recovery behind a trusted proxy (BE-98A)
 
 Direct requests ignore forwarded IP headers. The optional `WW_RESET_TRUSTED_PROXY` setting accepts one numeric IP address; see [Password reset](docs/PASSWORD-RESET.md) for the required network isolation and header overwrite contract. The integration repository must explicitly configure its proxy; no external deployment is configured by this change.
+
+## Daily access calendar (BE-99)
+
+The first eligible authenticated activity on a new Europe/Rome date records attendance and applies the existing streak reward once. The dashboard exposes the seven observed dates of the current week. No historic dates are fabricated and no background accrual is introduced. See [DAILY_ACCESS.md](docs/DAILY_ACCESS.md).
