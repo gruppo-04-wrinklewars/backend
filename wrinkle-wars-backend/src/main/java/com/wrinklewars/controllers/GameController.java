@@ -37,7 +37,7 @@ public class GameController {
     @PostMapping("/decks/validate") public DeckValidationResponse validate(@RequestBody DeckRequest req,HttpServletRequest request) {
         return DeckValidationResponse.from(game.validate(sessionIdentity.require(request).getId(),req.cardIds(),req.mode()));
     }
-    @GetMapping({"/decks","/my-decks"}) public List<DeckSummary> decks(HttpServletRequest request) {return game.list(sessionIdentity.require(request).getId());}
+    @GetMapping("/decks") public List<DeckSummary> decks(HttpServletRequest request) {return game.list(sessionIdentity.require(request).getId());}
     @GetMapping("/decks/{id}") public DeckSummary deck(@PathVariable Long id,HttpServletRequest request) {return game.detail(sessionIdentity.require(request).getId(),id);}
     @PostMapping("/decks") @ResponseStatus(HttpStatus.CREATED)
     public DeckSummary create(@RequestBody DeckRequest req,HttpServletRequest request) {
@@ -52,7 +52,7 @@ public class GameController {
     @DeleteMapping("/decks/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id,HttpServletRequest request){game.delete(sessionIdentity.require(request).getId(),id);}
     @io.swagger.v3.oas.annotations.Operation(summary="Completed battle summaries",description="Participant only. Page is zero-based; limit defaults to 20 (1–100). Ordered by completedAt DESC, id DESC. Replay only at GET /api/matches/{id}.")
-    @GetMapping({"/matches","/battles/history"}) public List<BattleSummary> matches(
+    @GetMapping("/battles/history") public List<BattleSummary> matches(
         @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int limit,HttpServletRequest request) {
         return game.history(sessionIdentity.require(request).getId(),page,limit);
     }

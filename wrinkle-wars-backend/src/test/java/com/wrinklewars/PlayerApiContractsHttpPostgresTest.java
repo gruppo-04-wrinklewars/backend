@@ -34,6 +34,7 @@ class PlayerApiContractsHttpPostgresTest {
     @Autowired UserAccountRepository users;
     @Autowired RoleRepository roles;
     @Autowired DeckRepository decks;
+    @Autowired CardPackRepository packs;
     @Autowired ChallengeRepository challenges;
     @Autowired ActiveBattleRepository battles;
     @Autowired TradeRepository trades;
@@ -125,7 +126,7 @@ class PlayerApiContractsHttpPostgresTest {
         problem(mvc.perform(put("/api/backoffice/maintenance").session(s).with(csrf()).contentType("application/json").content("{\"endsAt\":\""+end+"\",\"message\":\"Test\",\"unknown\":true}")),400);
         mvc.perform(put("/api/backoffice/maintenance").session(s).with(csrf()).contentType("application/json").content("{\"endsAt\":\""+end+"\",\"message\":\"Manutenzione di prova\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true)).andExpect(jsonPath("$.endsAt").isString());
-        problem(mvc.perform(post("/api/shop/purchase").session(session(player())).with(csrf()).contentType("application/json").content("{\"pack\":\"MEMORIES\"}")),503);
+        problem(mvc.perform(post("/api/packs/"+packs.findByName("MEMORIES").orElseThrow().getId()+"/buy").session(session(player())).with(csrf())),503);
         mvc.perform(delete("/api/backoffice/maintenance").session(s).with(csrf())).andExpect(status().isNoContent()).andExpect(content().string(""));
     }
     @Test void generatedOpenApiContainsTypedContractsAndProblemResponses() throws Exception {

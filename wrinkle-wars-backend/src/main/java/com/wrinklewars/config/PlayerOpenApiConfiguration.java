@@ -70,8 +70,8 @@ public class PlayerOpenApiConfiguration {
         add(api.getPaths().get("/api/profile"),"get",401,403);
         add(api.getPaths().get("/api/profile"),"patch",400,401,403,409);
         add(api.getPaths().get("/api/profile"),"delete",400,401,403,409);
-        for(String path:java.util.List.of("/api/profile/stats","/api/credits","/api/streak","/api/dashboard","/api/privacy/cookies","/api/privacy/consents","/api/battles/history","/api/matches","/api/auth/me","/api/inventory/packs","/api/collection","/api/shop/collection","/api/decks","/api/my-decks","/api/challenges","/api/trades","/api/notifications","/api/notifications/unread-count"))add(api.getPaths().get(path),"get",401,403);
-        for(String path:java.util.List.of("/api/battles/history","/api/matches","/api/trades"))add(api.getPaths().get(path),"get",400);
+        for(String path:java.util.List.of("/api/profile/stats","/api/credits","/api/streak","/api/dashboard","/api/privacy/cookies","/api/privacy/consents","/api/battles/history","/api/auth/me","/api/inventory/packs","/api/collection","/api/decks","/api/challenges","/api/trades","/api/notifications","/api/notifications/unread-count"))add(api.getPaths().get(path),"get",401,403);
+        for(String path:java.util.List.of("/api/battles/history","/api/trades"))add(api.getPaths().get(path),"get",400);
         for(String path:java.util.List.of("/api/matches/{id}","/api/challenges/{id}/progress"))add(api.getPaths().get(path),"get",400,401,403,404,409);
         for(String path:java.util.List.of("/api/challenges/{id}","/api/trades/{id}","/api/users/{id}/tradable-cards","/api/support/messages/{id}/replies","/api/decks/{id}"))add(api.getPaths().get(path),"get",400,401,403,404);
         add(api.getPaths().get("/api/cards/{id}"),"get",400,404);
@@ -92,7 +92,7 @@ public class PlayerOpenApiConfiguration {
         add(api.getPaths().get("/api/auth/staff/activate"),"post",400,401,403,409);
         add(api.getPaths().get("/api/profile/password"),"put",400,401,403,409);
         add(api.getPaths().get("/api/profile/deactivate"),"post",401,403,409);
-        for(String path:java.util.List.of("/api/trades","/api/trades/{id}/accept","/api/challenges","/api/challenges/automatic","/api/challenges/{id}/accept","/api/packs/{id}/buy","/api/shop/purchase","/api/inventory/packs/{id}/open","/api/decks"))add(api.getPaths().get(path),"post",400,401,403,404,409,503);
+        for(String path:java.util.List.of("/api/trades","/api/trades/{id}/accept","/api/challenges","/api/challenges/automatic","/api/challenges/{id}/accept","/api/packs/{id}/buy","/api/inventory/packs/{id}/open","/api/decks"))add(api.getPaths().get(path),"post",400,401,403,404,409,503);
         add(api.getPaths().get("/api/decks/validate"),"post",400,401,403,409);
         add(api.getPaths().get("/api/cards"),"get",400);
         for(String path:java.util.List.of("/api/images/cards/{id}","/api/images/packs/{id}"))add(api.getPaths().get(path),"get",400,404);
@@ -101,7 +101,7 @@ public class PlayerOpenApiConfiguration {
             add(api.getPaths().get(path),"delete",400,401,403,404,409);
         }
         for(String verb:java.util.List.of("put","patch","delete"))add(api.getPaths().get("/api/decks/{id}"),verb,400,401,403,404,409,503);
-        for(String path:java.util.List.of("/api/trades/{id}/reject","/api/trades/{id}/decline","/api/trades/{id}/cancel","/api/challenges/{id}/reject","/api/challenges/{id}/decline","/api/challenges/{id}/cancel"))add(api.getPaths().get(path),"post",400,401,403,404,409);
+        for(String path:java.util.List.of("/api/trades/{id}/reject","/api/trades/{id}/cancel","/api/challenges/{id}/reject","/api/challenges/{id}/cancel"))add(api.getPaths().get(path),"post",400,401,403,404,409);
         add(api.getPaths().get("/api/backoffice/maintenance"),"put",400,401,403,409);
         add(api.getPaths().get("/api/backoffice/maintenance"),"delete",401,403,409);
         for(String path:java.util.List.of("/api/backoffice/me","/api/backoffice/dashboard","/api/backoffice/tables","/api/backoffice/data/{table}","/api/backoffice/tickets","/api/backoffice/tickets/page","/api/backoffice/audit","/api/backoffice/audit/page","/api/backoffice/audit/export","/api/backoffice/export/{table}"))add(api.getPaths().get(path),"get",400,401,403,404);

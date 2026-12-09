@@ -59,7 +59,7 @@ public class SocialController {
         if(payload.mode()!=null&&!"BASE".equalsIgnoreCase(payload.mode().toString()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Acciacchi in arrivo");
         return matchmaking.send(current.require(request).getId(),longVal(payload.deckId()));
     }
-    @PostMapping({"/challenges/{id}/reject","/challenges/{id}/decline"})
+    @PostMapping("/challenges/{id}/reject")
     public ChallengeResponse reject(@PathVariable Long id,HttpServletRequest request) {return social.rejectChallenge(current.require(request).getId(),id,false);}
     @PostMapping("/challenges/{id}/cancel") public ChallengeResponse cancel(@PathVariable Long id,HttpServletRequest request) {
         return social.rejectChallenge(current.require(request).getId(),id,true);
@@ -91,7 +91,7 @@ public class SocialController {
     @PostMapping("/trades") public TradeResponse sendTrade(@jakarta.validation.Valid @RequestBody TradeRequest payload,HttpServletRequest request) {
         return social.sendTrade(current.require(request).getId(),payload.recipientId(),payload.offeredCardId(),payload.requestedCardId());
     }
-    @PostMapping({"/trades/{id}/reject","/trades/{id}/decline"})
+    @PostMapping("/trades/{id}/reject")
     public TradeResponse decline(@PathVariable Long id,HttpServletRequest request) {
         return social.rejectTrade(current.require(request).getId(),id,false);
     }

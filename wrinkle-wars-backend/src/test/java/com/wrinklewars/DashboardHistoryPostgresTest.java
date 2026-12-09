@@ -93,12 +93,12 @@ class DashboardHistoryPostgresTest {
         var first=read("/api/battles/history",s);assertEquals(expected.subList(0,20),ids(first));
         assertEquals(expected.subList(20,23),ids(read("/api/battles/history?page=1",s)));
         assertEquals(0,read("/api/battles/history?page=2",s).size());assertEquals(expected,ids(read("/api/battles/history?limit=100",s)));
-        assertEquals(first,read("/api/matches",s));
+        mvc.perform(get("/api/matches").session(s)).andExpect(status().isNotFound());
         for(var row:first){assertFalse(row.has("seed"));assertFalse(row.has("historyJson"));assertEquals("PAREGGIO",row.path("outcome").asText());}
     }
     @Test void boundsAndAuthenticationAreEnforced() throws Exception {
         var s=session(player());
-        for(String path:List.of("/api/battles/history","/api/matches","/api/trades")){
+        for(String path:List.of("/api/battles/history","/api/trades")){
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             for(String suffix:List.of("?limit=0","?limit=101","?page=-1","?page=2147483647&limit=100","?limit=x"))
                 mvc.perform(get(path+suffix).session(s)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));

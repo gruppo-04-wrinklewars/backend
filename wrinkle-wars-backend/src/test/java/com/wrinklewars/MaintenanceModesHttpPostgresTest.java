@@ -104,10 +104,9 @@ class MaintenanceModesHttpPostgresTest {
         assertEquals(before,tree(mvc.perform(get(path).session(s))));assertEquals(1,decks.countByUserId(u.getId()));
         for(String p:List.of("/api/cards","/api/packs","/api/rules","/api/game-modes","/api/public/publications",PUBLIC))mvc.perform(get(p)).andExpect(status().isOk());
     }
-    @Test void activeMaintenanceBlocksBothPurchaseRoutesAndPackOpening()throws Exception{
+    @Test void activeMaintenanceBlocksCanonicalPurchaseAndPackOpening()throws Exception{
         var u=player("USER");u.setCreditBalance(100);users.saveAndFlush(u);var s=session(u);var pack=packs.findByName("MEMORIES").orElseThrow();long id=purchases.findByUserIdOrderByPurchasedAtDesc(u.getId()).getFirst().getId();var before=tree(mvc.perform(get("/api/inventory/packs").session(s)));activate();
         blocked(mvc.perform(post("/api/packs/"+pack.getId()+"/buy").session(s).with(csrf())));
-        blocked(mvc.perform(post("/api/shop/purchase").session(s).with(csrf()).contentType("application/json").content(body(Map.of("pack","MEMORIES")))));
         blocked(mvc.perform(post("/api/inventory/packs/"+id+"/open").session(s).with(csrf())));
         assertEquals(before,tree(mvc.perform(get("/api/inventory/packs").session(s))));assertEquals("UNOPENED",purchases.findById(id).orElseThrow().getStatus());assertEquals(100,users.findById(u.getId()).orElseThrow().getCreditBalance());
         mvc.perform(get("/api/collection").session(s)).andExpect(status().isOk());
@@ -125,6 +124,8 @@ class MaintenanceModesHttpPostgresTest {
     @Test void activeMaintenanceAllowsParticipantRejectionAndCancellation()throws Exception{
         var a=player("USER");var b=player("USER");var c=player("USER");var d=player("USER");var first=spare(a);var second=spare(b);var third=spare(c);var fourth=spare(d);
         long ch1=social.sendChallenge(a.getId(),b.getId(),deck(a).getId()).id(),ch2=social.sendChallenge(c.getId(),d.getId(),deck(c).getId()).id();long tr1=trade(a,b,first,second),tr2=trade(c,d,third,fourth);activate();
+        mvc.perform(post("/api/challenges/"+ch1+"/decline").session(session(b)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/trades/"+tr1+"/decline").session(session(b)).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(post("/api/challenges/"+ch1+"/reject").session(session(b)).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DECLINED"));
         mvc.perform(post("/api/challenges/"+ch2+"/cancel").session(session(c)).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         mvc.perform(post("/api/trades/"+tr1+"/reject").session(session(b)).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DECLINED"));
@@ -172,7 +173,7 @@ class MaintenanceModesHttpPostgresTest {
         assertTrue(mode.has("code"));
         assertSchemaType(mode.path("enabled"),"boolean",false);
         assertSchemaType(mode.path("name"),"string",false);
-        var paths=spec.path("paths");for(String path:List.of("/api/challenges","/api/challenges/automatic","/api/challenges/{id}/accept","/api/trades","/api/trades/{id}/accept","/api/packs/{id}/buy","/api/shop/purchase","/api/inventory/packs/{id}/open","/api/decks"))assertTrue(paths.path(path).path("post").path("responses").path("503").path("content").has("application/problem+json"),path);
+        var paths=spec.path("paths");for(String path:List.of("/api/challenges","/api/challenges/automatic","/api/challenges/{id}/accept","/api/trades","/api/trades/{id}/accept","/api/packs/{id}/buy","/api/inventory/packs/{id}/open","/api/decks"))assertTrue(paths.path(path).path("post").path("responses").path("503").path("content").has("application/problem+json"),path);
         for(String verb:List.of("put","patch","delete"))assertTrue(paths.path("/api/decks/{id}").path(verb).path("responses").path("503").path("content").has("application/problem+json"),verb);
         for(String path:List.of("/api/decks/validate","/api/challenges","/api/challenges/automatic"))assertTrue(paths.path(path).path("post").path("responses").path("409").path("content").has("application/problem+json"),path);
         assertFalse(paths.path(STAFF).path("delete").path("responses").path("204").has("content"));

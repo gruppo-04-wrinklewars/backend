@@ -26,17 +26,13 @@ public class ShopController {
         String code=shopService.packs().stream().filter(p -> id.equals(p.id())).findFirst().orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"Pacchetto non trovato")).code();
         return shopService.purchase(sessionIdentity.require(request).getId(),code);
     }
-    @PostMapping("/shop/purchase") public PurchaseResult buyLegacy(@RequestBody PackPurchaseRequest request,HttpServletRequest http) {
-        return shopService.purchase(sessionIdentity.require(http).getId(),request.pack());
-    }
-    @GetMapping("/shop/packs") public List<PackData> packsLegacy() {return packs();}
     @GetMapping("/inventory/packs") public List<PurchaseResult> inventory(HttpServletRequest request) {
         return shopService.inventory(sessionIdentity.require(request).getId());
     }
     @PostMapping("/inventory/packs/{id}/open") public List<CardData> open(@PathVariable Long id,HttpServletRequest request) {
         return shopService.open(sessionIdentity.require(request).getId(),id);
     }
-    @GetMapping({"/collection","/shop/collection"}) public List<CollectionCardData> collection(HttpServletRequest request) {
+    @GetMapping("/collection") public List<CollectionCardData> collection(HttpServletRequest request) {
         return shopService.collection(sessionIdentity.require(request).getId());
     }
     private Integer safeId(String code) {return switch(code) {case "MEMORIES"->1;case "MEDALS"->2;case "RELICS"->3;default->-1;};}

@@ -11,7 +11,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | GET /api/dashboard | DashboardResponse | user, streak, bestStreak, dailyCredits, credits, rewardedMatchesToday, maxRewardedMatches, latestBattles, latestTrades (maximum five), weeklyAccess (Monday-to-Sunday observed dates); compatibility fields unopenedPacks, matches, trades. See [DASHBOARD.md](DASHBOARD.md) and [DAILY_ACCESS.md](DAILY_ACCESS.md). |
 | GET /api/game-modes | GameModeResponse[] | code, name, enabled; BASE/Rissa true, AILMENTS/Acciacchi false; deck validation/save and direct/automatic challenges reject AILMENTS with 409 |
 | POST /api/decks/validate | DeckValidationResponse | valid, weight, maxWeight, count, maxFaction, errors; AILMENTS returns 409; see [DECK_CATALOG_PACK_CONTRACTS.md](DECK_CATALOG_PACK_CONTRACTS.md) |
-| GET /api/battles/history, /api/matches | BattleSummary[] | Completed only; page=0, limit=20 (1–100); no seed/historyJson. Detail separate. |
+| GET /api/battles/history | BattleSummary[] | Completed only; page=0, limit=20 (1–100); no seed/historyJson. Detail separate. |
 | GET /api/trades | TradeResponse[] | Participant only; all statuses; page=0, limit=20 (1–100). |
 | GET /api/matches/{id} | MatchResponse | Participant-only completed detail; typed replay with seed, engineVersion, startedAt, completedAt, turns; legacy historyJson string and numeric turns retained; winnerId nullable, createdAt denotes completion; 404/403/409 |
 | GET /api/challenges/{id}/progress | RunningBattleProgress or CompletedBattleProgress | Only elapsed canonical A/B turns and rounds; final outcome, winnerId and reason absent until settlement; see [BATTLE_REPLAY.md](BATTLE_REPLAY.md) |
@@ -33,7 +33,7 @@ OpenAPI: `/v3/api-docs`, declared contract version **8.4.0**. Swagger UI: `/swag
 | DELETE /api/profile/avatar | 204 | CSRF required; timestamp advances on removal |
 | POST /api/auth/forgot-password | MessageResponse | 202, generic recovery message |
 
-Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, legacy pack purchase, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
+Profile edits, password change, account deletion, staff activation, challenge creation/automatic/acceptance, deck rename, cookie preferences, support and maintenance use typed request bodies. Missing optional fields retain existing defaults. Cookie analytics/marketing accept literal JSON booleans or omitted/null (false); invalid non-boolean values return 400 rather than treating strings as consent. The always-required necessary cookie preference cannot be disabled. Challenge identifiers preserve integer parsing (including numeric strings), rejecting fractional values. Maintenance accepts only startsAt, endsAt and message and keeps existing date validation and staff permissions. No new fields, account privileges or mutations are introduced.
 
 ## Wire values and formats
 
